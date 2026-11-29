@@ -119,6 +119,7 @@ set(EINHEIT_UI_TEMPLATES_DIR
 
 include("cmake/3rd_party_libs/fetch.cmake")
 include("cmake/lib_ui_render.cmake")
+include("cmake/lib_ui_auth.cmake")
 include("cmake/lib_ui_core.cmake")
 
 # ---------------------------------------------------------------------------

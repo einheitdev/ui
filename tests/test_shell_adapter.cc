@@ -27,7 +27,7 @@ TEST(ShellAdapterMount, RefusesWhenLauncherMissing) {
   ShellConfig cfg;
   cfg.launcher_path = "/nonexistent/einheit-shell-launcher";
   cfg.cli_path = "/usr/bin/true";  // exists, won't be spawned
-  crow::SimpleApp app;
+  einheit::ui::App app;
   auto eng = MakeEngine();
   auto r = Mount(app, eng, cfg);
   ASSERT_FALSE(r.has_value());
@@ -38,7 +38,7 @@ TEST(ShellAdapterMount, RefusesWhenCliMissing) {
   ShellConfig cfg;
   cfg.launcher_path = "/usr/bin/true";  // exists
   cfg.cli_path = "/nonexistent/einheit";
-  crow::SimpleApp app;
+  einheit::ui::App app;
   auto eng = MakeEngine();
   auto r = Mount(app, eng, cfg);
   ASSERT_FALSE(r.has_value());
@@ -49,7 +49,7 @@ TEST(ShellAdapterMount, AcceptsValidPaths) {
   ShellConfig cfg;
   cfg.launcher_path = "/usr/bin/true";
   cfg.cli_path = "/usr/bin/true";
-  crow::SimpleApp app;
+  einheit::ui::App app;
   auto eng = MakeEngine();
   // Mount only validates paths and registers routes — no
   // sub-process is spawned until a WebSocket actually connects,

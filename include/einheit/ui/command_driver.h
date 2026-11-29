@@ -36,6 +36,7 @@
 #include "einheit/cli/engine.h"
 #include "einheit/cli/session.h"
 #include "einheit/cli/transport/transport.h"
+#include "einheit/ui/auth/authenticator.h"
 
 namespace einheit::ui {
 
@@ -107,6 +108,22 @@ auto ParseRole(std::string_view role) -> cli::RoleGate;
 /// @returns A populated CallerIdentity with transport "ui".
 auto MakeCaller(std::string user, std::string_view role,
                 std::string source_addr = "")
+    -> cli::auth::CallerIdentity;
+
+/// The CLI gate a UI account role holds: admin is AdminOnly,
+/// operator OperatorOrAdmin, viewer AnyAuthenticated. The UI has no
+/// role the CLI does not.
+/// @param role UI account role.
+/// @returns The matching RoleGate.
+auto GateFor(auth::Role role) -> cli::RoleGate;
+
+/// Build a CallerIdentity for a logged-in UI user, so a mutation
+/// driven from a page is gated and audited as that user with that
+/// user's role, exactly as the same command typed at the CLI.
+/// @param who The session's principal (auth::CurrentPrincipal()).
+/// @param source_addr Client address for the audit trail.
+/// @returns A populated CallerIdentity with transport "ui".
+auto CallerFor(const auth::Principal &who, std::string source_addr = "")
     -> cli::auth::CallerIdentity;
 
 /// The confd config-lifecycle command set, ready to drive. These are

@@ -22,6 +22,29 @@ einheit_ui_add_test(test_route)
 einheit_ui_add_test(test_stream)
 einheit_ui_add_test(test_boundary)
 einheit_ui_add_test(test_signals)
+einheit_ui_add_test(test_listen_policy)
+einheit_ui_add_test(test_auth_store)
+einheit_ui_add_test(test_auth_session)
+
+# The gate against a live server: renders the framework's auth pages
+# from disk and drives them with cpp-httplib and a raw socket.
+add_executable(test_auth_gate test_auth_gate.cc)
+target_include_directories(test_auth_gate PRIVATE ${PROJECT_SOURCE_DIR})
+target_compile_definitions(test_auth_gate
+  PRIVATE
+    EINHEIT_UI_FRAMEWORK_TEMPLATES_DIR="${PROJECT_SOURCE_DIR}/templates"
+)
+target_link_libraries(test_auth_gate
+  PRIVATE
+    einheit_ui
+    httplib::httplib
+    GTest::gtest
+    GTest::gtest_main
+)
+gtest_discover_tests(test_auth_gate
+  DISCOVERY_TIMEOUT 10
+  PROPERTIES TIMEOUT 60 RUN_SERIAL TRUE
+)
 
 # Live-server resilience/fault-injection test. Brings up a real Crow
 # app on a loopback port and hits it with cpp-httplib, so it links the

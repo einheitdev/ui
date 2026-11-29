@@ -47,7 +47,7 @@ auto ReadAll(const std::filesystem::path &p) -> std::string {
 
 }  // namespace
 
-auto MountStatic(crow::SimpleApp &app, std::string_view mount_at,
+auto MountStatic(App &app, std::string_view mount_at,
                  std::string_view dir) -> void {
   const std::string root_str{dir};
   const std::filesystem::path root =

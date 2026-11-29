@@ -299,4 +299,40 @@ TEST(CommandDriver, RollbackThroughEngine) {
   EXPECT_EQ(s.backend.ApplyCount(), 3);
 }
 
+// ---------------------------------------------------------------------------
+// A UI account's role is the CLI gate of the same name, and a
+// logged-in user drives commands as themselves.
+// ---------------------------------------------------------------------------
+TEST(CommandDriver, UiRolesMapOntoTheCliGates) {
+  namespace auth = ui::auth;
+  EXPECT_EQ(ui::GateFor(auth::Role::Admin), cli::RoleGate::AdminOnly);
+  EXPECT_EQ(ui::GateFor(auth::Role::Operator),
+            cli::RoleGate::OperatorOrAdmin);
+  EXPECT_EQ(ui::GateFor(auth::Role::Viewer),
+            cli::RoleGate::AnyAuthenticated);
+  // The name a role is written as means the same gate to ParseRole.
+  for (const auto r :
+       {auth::Role::Admin, auth::Role::Operator, auth::Role::Viewer}) {
+    EXPECT_EQ(ui::ParseRole(auth::RoleName(r)), ui::GateFor(r));
+  }
+  const auto id = ui::CallerFor(
+      {.user = "carol", .role = auth::Role::Operator}, "192.0.2.7");
+  EXPECT_EQ(id.user, "carol");
+  EXPECT_EQ(id.role, cli::RoleGate::OperatorOrAdmin);
+  EXPECT_EQ(id.transport, "ui");
+  EXPECT_EQ(id.source_addr, "192.0.2.7");
+}
+
+TEST(CommandDriver, ViewerSessionCannotCommit) {
+  ConfdStack side;
+  AuditLog log;
+  ui::CommandDriver driver(ui::BuildConfdCommandTree(), &side.tx,
+                           log.Sink());
+  const auto viewer =
+      ui::CallerFor({.user = "vic", .role = ui::auth::Role::Viewer});
+  const auto res = driver.Drive(viewer, "commit");
+  EXPECT_FALSE(res.ok);
+  EXPECT_EQ(res.status, ui::DriveStatus::RoleForbidden);
+}
+
 }  // namespace

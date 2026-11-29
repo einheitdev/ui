@@ -51,6 +51,28 @@ auto MakeCaller(std::string user, std::string_view role,
   return id;
 }
 
+auto GateFor(auth::Role role) -> cli::RoleGate {
+  switch (role) {
+    case auth::Role::Admin:
+      return cli::RoleGate::AdminOnly;
+    case auth::Role::Operator:
+      return cli::RoleGate::OperatorOrAdmin;
+    case auth::Role::Viewer:
+    default:
+      return cli::RoleGate::AnyAuthenticated;
+  }
+}
+
+auto CallerFor(const auth::Principal &who, std::string source_addr)
+    -> cli::auth::CallerIdentity {
+  cli::auth::CallerIdentity id;
+  id.user = who.user;
+  id.role = GateFor(who.role);
+  id.transport = "ui";
+  id.source_addr = std::move(source_addr);
+  return id;
+}
+
 auto BuildConfdCommandTree() -> cli::CommandTree {
   using cli::ArgSpec;
   using cli::CommandSpec;

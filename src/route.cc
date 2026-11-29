@@ -11,6 +11,8 @@
 
 #include <spdlog/spdlog.h>
 
+#include "einheit/ui/auth/gate.h"
+
 namespace einheit::ui {
 namespace {
 
@@ -197,6 +199,15 @@ auto Render(const render::TemplateEngine &eng, ResponseFormat fmt,
           path = EditorPath();
         }
         meta["editor"] = path;
+      }
+      // Who is logged in, for the sidebar's logout entry. Empty when
+      // the gate is not armed; the layout compares with "" rather
+      // than testing truth, because inja treats "" as true.
+      if (!meta.contains("user")) {
+        const auto who = auth::CurrentPrincipal();
+        meta["user"] = who ? who->user : std::string();
+        meta["role"] =
+            who ? std::string(auth::RoleName(who->role)) : std::string();
       }
       nlohmann::json layout_ctx = nlohmann::json::object();
       layout_ctx["meta"] = std::move(meta);

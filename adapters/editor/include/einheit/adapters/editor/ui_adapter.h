@@ -20,6 +20,7 @@
 
 #include <crow.h>
 
+#include "einheit/ui/app.h"
 #include "einheit/ui/error.h"
 #include "einheit/ui/render/template_engine.h"
 
@@ -53,7 +54,7 @@ struct EditorConfig {
 /// @param engine Template engine for the page render.
 /// @param cfg Per-deploy starter document + language hint.
 /// @returns void on success, EditorError otherwise.
-auto Mount(crow::SimpleApp &app,
+auto Mount(einheit::ui::App &app,
            const ui::render::TemplateEngine &engine,
            const EditorConfig &cfg)
     -> std::expected<void, ui::Error<EditorError>>;

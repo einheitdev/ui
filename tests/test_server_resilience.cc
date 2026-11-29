@@ -81,7 +81,7 @@ class LiveServer {
 
  private:
   std::uint16_t port_;
-  crow::SimpleApp app_;
+  einheit::ui::App app_;
   std::future<void> fut_;
 };
 

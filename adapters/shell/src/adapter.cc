@@ -18,6 +18,7 @@
 #include <spdlog/spdlog.h>
 
 #include "adapters/shell/src/pty_session.h"
+#include "einheit/ui/auth/routes.h"
 #include "einheit/ui/boundary.h"
 #include "einheit/ui/error.h"
 #include "einheit/ui/route.h"
@@ -46,7 +47,7 @@ auto TemplatesDir() -> std::string {
   return EINHEIT_UI_ADAPTER_SHELL_TEMPLATES_DIR;
 }
 
-auto Mount(crow::SimpleApp &app,
+auto Mount(einheit::ui::App &app,
            const ui::render::TemplateEngine &engine,
            const ShellConfig &cfg)
     -> std::expected<void, ui::Error<ShellError>> {
@@ -121,7 +122,13 @@ auto Mount(crow::SimpleApp &app,
   };
 
   // WS /shell/ws — one PTY per connection.
+  // A PTY is the most powerful thing this framework serves. The gate
+  // refuses an unauthenticated upgrade; this refuses it again.
   CROW_WEBSOCKET_ROUTE(app, "/shell/ws")
+      .onaccept([&app](const crow::request &req, void ** /*userdata*/) {
+        namespace auth = einheit::ui::auth;
+        return auth::UpgradeAllowed(auth::GateOf(app), req);
+      })
       .onopen([registry, make_spec, make_sink](
                   crow::websocket::connection &conn) {
        ui::Guard("shell ws onopen", [&] {

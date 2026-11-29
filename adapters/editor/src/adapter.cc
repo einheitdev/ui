@@ -17,7 +17,7 @@ auto TemplatesDir() -> std::string {
   return EINHEIT_UI_ADAPTER_EDITOR_TEMPLATES_DIR;
 }
 
-auto Mount(crow::SimpleApp &app,
+auto Mount(einheit::ui::App &app,
            const ui::render::TemplateEngine &engine,
            const EditorConfig &cfg)
     -> std::expected<void, ui::Error<EditorError>> {

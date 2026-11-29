@@ -3,6 +3,7 @@
 
 add_library(ui_core_obj OBJECT
   src/adapter.cc
+  src/auth/gate.cc
   src/diff.cc
   src/route.cc
   src/signals.cc
@@ -21,6 +22,7 @@ target_include_directories(ui_core_obj
 target_link_libraries(ui_core_obj
   PUBLIC
     ui_render
+    einheit_ui_auth
     Crow::Crow
     nlohmann_json::nlohmann_json
     spdlog::spdlog
@@ -42,6 +44,7 @@ target_include_directories(einheit_ui
 target_link_libraries(einheit_ui
   PUBLIC
     ui_render
+    einheit_ui_auth
     Crow::Crow
     nlohmann_json::nlohmann_json
     spdlog::spdlog
