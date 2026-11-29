@@ -21,6 +21,7 @@
 #include <crow.h>
 #include <nlohmann/json.hpp>
 
+#include "einheit/ui/app.h"
 #include "einheit/ui/render/template_engine.h"
 #include "einheit/ui/stream.h"
 
@@ -42,11 +43,11 @@ struct NavEntry {
 };
 
 /// Context handed to ProductUiAdapter::Mount. The adapter calls
-/// `crow::SimpleApp::route_dynamic(...)` against `app`, registers
+/// `App::route_dynamic(...)` against `app`, registers
 /// SSE topic bindings against `events`, and renders fragments
 /// through `templates`.
 struct AdapterContext {
-  crow::SimpleApp *app;
+  App *app;
   const render::TemplateEngine *templates;
   EventStream *events;
 };

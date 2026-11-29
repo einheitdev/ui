@@ -12,6 +12,8 @@
 
 #include <crow.h>
 
+#include "einheit/ui/app.h"
+
 namespace einheit::ui {
 
 /// Mount `dir` on `app` at the URL prefix `mount_at`. Refuses path
@@ -22,7 +24,7 @@ namespace einheit::ui {
 /// @param app Crow app.
 /// @param mount_at URL prefix, e.g. "/assets".
 /// @param dir Filesystem directory to serve from.
-auto MountStatic(crow::SimpleApp &app, std::string_view mount_at,
+auto MountStatic(App &app, std::string_view mount_at,
                  std::string_view dir) -> void;
 
 }  // namespace einheit::ui

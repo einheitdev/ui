@@ -3,6 +3,9 @@
 
 #include "einheit/ui/server.h"
 
+#include <arpa/inet.h>
+#include <netinet/in.h>
+
 #include <filesystem>
 #include <format>
 #include <thread>
@@ -33,7 +36,7 @@ auto MakeError(ServerError code, std::string msg)
 // the worker thread with the faulting stack unwound; it has the
 // response but not the request, so context beyond the exception text
 // comes from the route-level logs.
-void InstallExceptionHandler(crow::SimpleApp &app, bool debug_errors) {
+void InstallExceptionHandler(App &app, bool debug_errors) {
   app.exception_handler([debug_errors](crow::response &res) {
     std::string detail;
     try {
@@ -58,7 +61,40 @@ void InstallExceptionHandler(crow::SimpleApp &app, bool debug_errors) {
 
 }  // namespace
 
-auto Configure(crow::SimpleApp &app, const ServerConfig &cfg)
+auto IsLoopbackAddress(std::string_view addr) -> bool {
+  std::string a(addr);
+  if (a.size() >= 2 && a.front() == '[' && a.back() == ']') {
+    a = a.substr(1, a.size() - 2);
+  }
+  if (a == "localhost") return true;
+  in_addr v4{};
+  if (::inet_pton(AF_INET, a.c_str(), &v4) == 1) {
+    return (ntohl(v4.s_addr) >> 24) == 127;
+  }
+  in6_addr v6{};
+  if (::inet_pton(AF_INET6, a.c_str(), &v6) == 1) {
+    if (IN6_IS_ADDR_LOOPBACK(&v6)) return true;
+    if (IN6_IS_ADDR_V4MAPPED(&v6)) return v6.s6_addr[12] == 127;
+  }
+  return false;
+}
+
+auto CheckListenPolicy(const ServerConfig &cfg)
+    -> std::expected<void, Error<ServerError>> {
+  const bool tls = !cfg.tls_cert_path.empty() && !cfg.tls_key_path.empty();
+  if (tls || IsLoopbackAddress(cfg.bind_addr) || cfg.insecure_http) {
+    return {};
+  }
+  return std::unexpected(MakeError(
+      ServerError::InsecureBind,
+      std::format("refusing plain HTTP on {}: passwords and session "
+                  "cookies would cross the network in clear. Give "
+                  "--tls-cert and --tls-key, bind 127.0.0.1 and use an "
+                  "SSH tunnel, or pass --insecure-http to accept that",
+                  cfg.bind_addr)));
+}
+
+auto Configure(App &app, const ServerConfig &cfg)
     -> std::expected<void, Error<ServerError>> {
   if (cfg.install_signals) {
     // SIGPIPE-ignore is the single highest-value line in this file:
@@ -85,8 +121,12 @@ auto Configure(crow::SimpleApp &app, const ServerConfig &cfg)
   return {};
 }
 
-auto Run(crow::SimpleApp &app, const ServerConfig &cfg)
+auto Run(App &app, const ServerConfig &cfg)
     -> std::expected<void, Error<ServerError>> {
+  if (auto ok = CheckListenPolicy(cfg); !ok) {
+    spdlog::error("{}", ok.error().message);
+    return ok;
+  }
 #ifdef CROW_ENABLE_SSL
   if (!cfg.tls_cert_path.empty() && !cfg.tls_key_path.empty()) {
     app.bindaddr(cfg.bind_addr).port(cfg.port).ssl_file(
@@ -103,6 +143,11 @@ auto Run(crow::SimpleApp &app, const ServerConfig &cfg)
         "both --tls-cert and --tls-key must be provided"));
   }
   app.bindaddr(cfg.bind_addr).port(cfg.port);
+  if (!IsLoopbackAddress(cfg.bind_addr)) {
+    spdlog::warn("--insecure-http: serving plain HTTP on {}; logins "
+                 "and session cookies cross the network in clear",
+                 cfg.bind_addr);
+  }
   spdlog::info("einheit-ui listening on http://{}:{}",
                cfg.bind_addr, cfg.port);
   app.run();

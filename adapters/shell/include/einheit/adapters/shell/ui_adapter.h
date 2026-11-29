@@ -91,7 +91,7 @@ struct ShellConfig {
 /// @param cfg Per-deploy launcher / cli configuration.
 /// @returns void on success or a ShellError describing what
 /// could not be wired.
-auto Mount(crow::SimpleApp &app,
+auto Mount(einheit::ui::App &app,
            const ui::render::TemplateEngine &engine,
            const ShellConfig &cfg)
     -> std::expected<void, ui::Error<ShellError>>;

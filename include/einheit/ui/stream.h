@@ -27,6 +27,7 @@
 #include <crow/websocket.h>
 #include <nlohmann/json.hpp>
 
+#include "einheit/ui/app.h"
 #include "einheit/ui/error.h"
 #include "einheit/ui/render/template_engine.h"
 
@@ -99,7 +100,7 @@ class EventStream {
   /// connection and routes Publish() output to it for the
   /// connection's lifetime.
   /// @param app Crow app.
-  auto Mount(crow::SimpleApp &app) -> void;
+  auto Mount(App &app) -> void;
 
   /// Connection lifecycle hooks for adapters that want to register
   /// a WebSocket route at a non-default path. Wire them as the
@@ -153,7 +154,7 @@ class EventStream {
   /// Mount the metrics WebSocket endpoint at the canonical
   /// `/metrics/ws` path. Plot.js connects here.
   /// @param app Crow app.
-  auto MountMetrics(crow::SimpleApp &app) -> void;
+  auto MountMetrics(App &app) -> void;
 
   /// Snapshot of the ring buffer for `topic`, oldest first.
   /// Empty array when the topic has never been published.

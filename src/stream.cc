@@ -17,6 +17,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include "einheit/ui/auth/routes.h"
 #include "einheit/ui/boundary.h"
 
 namespace einheit::ui {
@@ -125,12 +126,18 @@ auto EventStream::OnClose(crow::websocket::connection &conn) -> void {
                 impl_->connections.size());
 }
 
-auto EventStream::Mount(crow::SimpleApp &app) -> void {
+auto EventStream::Mount(App &app) -> void {
   // Every callback is wrapped in Guard: Crow invokes these directly
   // from its ASIO read loop with no try/catch of its own, so a throw
   // here (bad_alloc inserting into the set, anything) would terminate
   // the server. Guard logs and swallows instead.
+  // The gate already refuses an upgrade without a session; checking
+  // again here means a socket that streams live state does not rely
+  // on that alone.
   CROW_WEBSOCKET_ROUTE(app, "/events")
+      .onaccept([&app](const crow::request &req, void ** /*userdata*/) {
+        return auth::UpgradeAllowed(auth::GateOf(app), req);
+      })
       .onopen([this](crow::websocket::connection &conn) {
         Guard("ws:/events onopen", [&] { OnOpen(conn); });
       })
@@ -223,8 +230,11 @@ auto EventStream::RecentPoints(std::string_view topic) const
   return out;
 }
 
-auto EventStream::MountMetrics(crow::SimpleApp &app) -> void {
+auto EventStream::MountMetrics(App &app) -> void {
   CROW_WEBSOCKET_ROUTE(app, "/metrics/ws")
+      .onaccept([&app](const crow::request &req, void ** /*userdata*/) {
+        return auth::UpgradeAllowed(auth::GateOf(app), req);
+      })
       .onopen([this](crow::websocket::connection &conn) {
         Guard("ws:/metrics/ws onopen", [&] {
           std::lock_guard<std::mutex> lock(impl_->mu);

@@ -17,6 +17,7 @@ target_include_directories(ui_command_obj
 target_link_libraries(ui_command_obj
   PUBLIC
     einheit_cli
+    einheit_ui_auth
 )
 
 add_library(einheit_ui_command STATIC
@@ -32,4 +33,5 @@ target_include_directories(einheit_ui_command
 target_link_libraries(einheit_ui_command
   PUBLIC
     einheit_cli
+    einheit_ui_auth
 )

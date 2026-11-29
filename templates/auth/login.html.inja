@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+{# Standalone, not the layout: the layout's sidebar, scripts and
+   /events socket all need a session, and this page is what a caller
+   without one sees. It loads only what the gate lists as public. #}
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="referrer" content="same-origin">
+  <title>{{ product }}: log in</title>
+  <link rel="stylesheet" href="/assets/base.css">
+  <link rel="stylesheet" href="/theme.css">
+  <style>
+    html { background: #101010; color: #f6fafa; }
+    .auth-wrap { max-width: 24rem; margin: 12vh auto; padding: 0 1rem; }
+    .auth-wrap .field { margin-bottom: 1rem; }
+    .auth-wrap input { width: 100%; }
+  </style>
+</head>
+<body>
+  <main class="auth-wrap">
+    <form class="card" method="post" action="/login" autocomplete="on">
+      <h1 class="card-title">{{ product }}</h1>
+{% if error != "" %}
+      <p class="card-bad" role="alert">{{ error }}</p>
+{% endif %}
+      <div class="field">
+        <label for="user">User</label>
+        <input id="user" name="user" type="text" value="{{ user }}"
+               autocomplete="username" autocapitalize="none"
+               spellcheck="false" required autofocus>
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password"
+               autocomplete="current-password" required>
+      </div>
+      <input type="hidden" name="next" value="{{ next }}">
+      <button class="btn btn-primary" type="submit">Log in</button>
+    </form>
+  </main>
+</body>
+</html>

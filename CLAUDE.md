@@ -56,7 +56,16 @@ cpp-httplib (for adapter HTTP clients), GoogleTest.
   - `theme.h` — semantic palette (mirrors cli/render/theme.h)
   - `route.h` — `Render`, `DetectFormat`, `RenderError`
   - `stream.h` — `EventStream`, `TopicBinding` (WebSocket bridge)
-  - `server.h` — Crow bring-up + TLS
+  - `server.h` — Crow bring-up + TLS, and the plain-HTTP-off-loopback
+    refusal (`CheckListenPolicy`)
+  - `app.h` — `App`, the Crow app type with the auth gate; use it
+    wherever Crow's app type is named, never `crow::SimpleApp`
+  - `auth/` — UI login. `password.h`, `user_store.h`, `session.h`,
+    `rate_limit.h`, `authenticator.h` are Crow-free (`einheit_ui_auth`,
+    `cmake/lib_ui_auth.cmake`) so a product CLI can create accounts;
+    `gate.h` + `routes.h` are the HTTP side. A WebSocket route must
+    also check `auth::UpgradeAllowed` in `onaccept`
+    (`src/stream.cc` shows how); see `auth/gate.h` for why.
   - `static_files.h` — safe `/assets` mount
   - `adapter.h` — `ProductUiAdapter` contract
   - `render/template_engine.h` — inja wrapper

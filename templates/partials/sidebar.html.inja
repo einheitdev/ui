@@ -181,5 +181,22 @@
       <span class="sidebar-label">Shell</span>
     </a>
 {% endif %}
+{# meta.user is "" when the gate is not armed. Compared, not tested:
+   inja treats the empty string as true. A plain form, not boosted,
+   so logging out is a real navigation to the login page. #}
+{% if existsIn(meta, "user") %}
+{% if meta.user != "" %}
+    <form method="post" action="/logout" hx-boost="false"
+          class="sidebar-logout">
+      <button type="submit" class="sidebar-item"
+              title="Log out {{ meta.user }} ({{ meta.role }})">
+        <svg class="icon" width="20" height="20" aria-hidden="true">
+          <use href="/assets/icons.svg#log-out"/>
+        </svg>
+        <span class="sidebar-label">Log out {{ meta.user }}</span>
+      </button>
+    </form>
+{% endif %}
+{% endif %}
   </div>
 </aside>
