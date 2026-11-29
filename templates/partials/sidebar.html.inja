@@ -153,15 +153,19 @@
                     data-value="zh">中文</button>
           </div>
         </div>
-        <a href="/settings" class="sidebar-item">
+{# Only when something serves it: a link to a 404 is worse than none. #}
+{% if meta.settings != "" %}
+        <a href="{{ meta.settings }}" class="sidebar-item">
           <svg class="icon" width="20" height="20" aria-hidden="true">
             <use href="/assets/icons.svg#settings"/>
           </svg>
           <span class="sidebar-label">Advanced settings</span>
         </a>
+{% endif %}
       </div>
     </div>
-{% if meta.editor %}
+{# Compared, not tested: inja treats "" as true. #}
+{% if meta.editor != "" %}
     <a href="{{ meta.editor }}"
        class="sidebar-item{% if meta.active == "edit" %} active{% endif %}"
        title="Edit">
@@ -171,7 +175,7 @@
       <span class="sidebar-label">Edit</span>
     </a>
 {% endif %}
-{% if meta.shell %}
+{% if meta.shell != "" %}
     <a href="{{ meta.shell }}"
        class="sidebar-item{% if meta.active == "shell" %} active{% endif %}"
        title="Shell">

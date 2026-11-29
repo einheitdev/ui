@@ -42,6 +42,14 @@ std::string &EditorPath() {
   static std::string p;
   return p;
 }
+std::mutex &SettingsMu() {
+  static std::mutex m;
+  return m;
+}
+std::string &SettingsPath() {
+  static std::string p;
+  return p;
+}
 
 // Process-global fallbacks for meta.nav and meta.brand. Each
 // adapter route used to spell these out by hand; with the
@@ -101,6 +109,16 @@ auto SetLayoutEditorPath(std::string path) -> void {
 auto LayoutEditorPath() -> std::string {
   std::lock_guard<std::mutex> lk(EditorMu());
   return EditorPath();
+}
+
+auto SetLayoutSettingsPath(std::string path) -> void {
+  std::lock_guard<std::mutex> lk(SettingsMu());
+  SettingsPath() = std::move(path);
+}
+
+auto LayoutSettingsPath() -> std::string {
+  std::lock_guard<std::mutex> lk(SettingsMu());
+  return SettingsPath();
 }
 
 auto SetLayoutPrimaryNav(nlohmann::json nav) -> void {
@@ -192,6 +210,9 @@ auto Render(const render::TemplateEngine &eng, ResponseFormat fmt,
         }
         meta["shell"] = path;
       }
+      // No settings link unless a binary registered a page for it:
+      // the sidebar draws it only for a non-empty path.
+      if (!meta.contains("settings")) meta["settings"] = LayoutSettingsPath();
       if (!meta.contains("editor")) {
         std::string path;
         {

@@ -178,4 +178,43 @@ TEST(PartialsError, RendersCodeMessageHint) {
   EXPECT_NE(out->find("check the path"), std::string::npos);
 }
 
+
+// II-B4: on every f page the sidebar's Edit and Shell links were
+// href="" and Advanced settings went to a /settings nothing serves.
+// The route injects "" for an unmounted editor/shell, and inja treats
+// "" as true, so `{% if meta.editor %}` drew the link anyway.
+auto SidebarMeta() -> nlohmann::json {
+  return {{"meta",
+           {{"active", ""},
+            {"brand", "f"},
+            {"nav", nlohmann::json::array()},
+            {"user", ""},
+            {"role", ""},
+            {"shell", ""},
+            {"editor", ""},
+            {"settings", ""}}}};
+}
+
+TEST(PartialsSidebar, AnUnmountedModuleDrawsNoLink) {
+  auto eng = MakeFrameworkEngine();
+  auto out = eng.Render("partials/sidebar", SidebarMeta());
+  ASSERT_TRUE(out.has_value()) << out.error().message;
+  EXPECT_EQ(out->find(R"(href="")"), std::string::npos) << *out;
+  EXPECT_EQ(out->find("Advanced settings"), std::string::npos) << *out;
+  EXPECT_EQ(out->find(">Shell<"), std::string::npos) << *out;
+  EXPECT_EQ(out->find(">Edit<"), std::string::npos) << *out;
+}
+
+TEST(PartialsSidebar, AMountedModuleDrawsItsLink) {
+  auto eng = MakeFrameworkEngine();
+  auto ctx = SidebarMeta();
+  ctx["meta"]["shell"] = "/shell";
+  ctx["meta"]["editor"] = "/edit";
+  ctx["meta"]["settings"] = "/settings";
+  auto out = eng.Render("partials/sidebar", ctx);
+  ASSERT_TRUE(out.has_value()) << out.error().message;
+  EXPECT_NE(out->find(R"(href="/shell")"), std::string::npos);
+  EXPECT_NE(out->find(R"(href="/edit")"), std::string::npos);
+  EXPECT_NE(out->find(R"(href="/settings")"), std::string::npos);
+}
 }  // namespace einheit::ui::render

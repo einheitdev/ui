@@ -339,6 +339,7 @@ auto main(int argc, char **argv) -> int {
   // for things that don't belong in the rail (auth, network,
   // diagnostics dumps). Renders a placeholder so the link from
   // the rail isn't a 404.
+  einheit::ui::SetLayoutSettingsPath("/settings");
   CROW_ROUTE(crow_app, "/settings")
   ([&engine](const crow::request &req) {
     einheit::ui::RenderArgs args;

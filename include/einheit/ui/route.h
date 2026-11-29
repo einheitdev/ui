@@ -133,6 +133,15 @@ auto SetLayoutEditorPath(std::string path) -> void;
 /// Read the current editor-path setting. Used by Render().
 auto LayoutEditorPath() -> std::string;
 
+/// Same pattern for the "Advanced settings" entry. Empty (the default)
+/// hides it, so a product that serves no settings page shows no link
+/// to a 404.
+/// @param path URL path; pass "" to hide.
+auto SetLayoutSettingsPath(std::string path) -> void;
+
+/// Read the current settings-path setting. Used by Render().
+auto LayoutSettingsPath() -> std::string;
+
 /// Set the JSON the layout uses for `meta.nav` when an individual
 /// route's RenderArgs didn't supply one. Lets each route handler
 /// skip the boilerplate of building nav from `adapter->Nav()` —
