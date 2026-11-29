@@ -22,6 +22,7 @@
 #include "einheit/ui/command_driver.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -142,6 +143,22 @@ TEST(CommandDriver, AuditParityUiVsCli) {
   RunAsCli(tree, &cli_side.tx, &cli_session, cli_log.Sink(), op,
            {"configure"});
 
+  // Each daemon issues its own session id, and confd numbers them from
+  // one process-wide counter (cli/src/confd/runtime.cc), so two
+  // runtimes in this process never issue the same one, and the numbers
+  // depend on every session opened earlier in the process. Parity is
+  // that each front-end recorded the session ITS daemon issued, at the
+  // same steps. Capture both and compare records with the id named.
+  const auto ui_sid = driver.SessionId();
+  const auto cli_sid = cli_session.session_id;
+  ASSERT_TRUE(ui_sid.has_value());
+  ASSERT_TRUE(cli_sid.has_value());
+  const auto named = [](const std::optional<std::string> &id,
+                        const std::optional<std::string> &issued) {
+    if (!id) return std::string("<none>");
+    return *id == *issued ? std::string("<issued session>") : *id;
+  };
+
   driver.Drive(op, "set", {"device.hostname", "sw1"});
   RunAsCli(tree, &cli_side.tx, &cli_session, cli_log.Sink(), op,
            {"set", "device.hostname", "sw1"});
@@ -163,7 +180,9 @@ TEST(CommandDriver, AuditParityUiVsCli) {
     EXPECT_EQ(u.command, c.command) << "step " << i;
     EXPECT_EQ(u.wire_command, c.wire_command) << "step " << i;
     EXPECT_EQ(u.args, c.args) << "step " << i;
-    EXPECT_EQ(u.session_id, c.session_id) << "step " << i;
+    EXPECT_EQ(named(u.session_id, ui_sid), named(c.session_id, cli_sid))
+        << "step " << i << ": " << u.session_id.value_or("<none>")
+        << " vs " << c.session_id.value_or("<none>");
     EXPECT_EQ(u.ok, c.ok) << "step " << i;
     EXPECT_EQ(u.outcome, c.outcome) << "step " << i;
   }
