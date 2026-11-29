@@ -34,6 +34,7 @@
 #include "einheit/ui/boundary.h"
 #include "einheit/ui/render/template_engine.h"
 #include "einheit/ui/route.h"
+#include "einheit/ui/auth/routes.h"
 #include "einheit/ui/server.h"
 #include "einheit/ui/signals.h"
 #include "einheit/ui/stream.h"
@@ -91,6 +92,8 @@ auto main(int argc, char **argv) -> int {
   std::uint16_t port = 7542;
   std::string tls_cert;
   std::string tls_key;
+  bool insecure_http = false;
+  std::string users_file;
   std::string adapter_name = "example";
   std::string templates_dir;
   std::string assets_dir;
@@ -122,6 +125,11 @@ auto main(int argc, char **argv) -> int {
   app.add_option("--port", port, "TCP port");
   app.add_option("--tls-cert", tls_cert, "TLS certificate path");
   app.add_option("--tls-key", tls_key, "TLS private key path");
+  app.add_flag("--insecure-http", insecure_http,
+               "Serve plain HTTP on a non-loopback --bind anyway");
+  app.add_option("--users-file", users_file,
+                 "Require a login, against this account file "
+                 "(name:role:argon2id-hash per line)");
   app.add_option("--adapter", adapter_name,
                  "Product adapter "
                  "(example | hd-relay | takt | confd)");
@@ -239,17 +247,34 @@ auto main(int argc, char **argv) -> int {
 #endif
   einheit::ui::render::TemplateEngine engine(std::move(tcfg));
 
-  crow::SimpleApp crow_app;
+  einheit::ui::App crow_app;
   einheit::ui::ServerConfig scfg;
   scfg.bind_addr = bind_addr;
   scfg.port = port;
   scfg.tls_cert_path = tls_cert;
   scfg.tls_key_path = tls_key;
+  scfg.insecure_http = insecure_http;
   scfg.assets_dir = ResolveAssetsDir(assets_dir);
   if (auto r = einheit::ui::Configure(crow_app, scfg); !r) {
     std::cerr << std::format("server config: {}\n",
                              r.error().message);
     return 1;
+  }
+
+  // The reference binary serves unauthenticated unless given an
+  // account file; a product binary arms the gate unconditionally.
+  std::unique_ptr<einheit::ui::auth::Authenticator> authn;
+  if (!users_file.empty()) {
+    einheit::ui::auth::AuthenticatorConfig acfg;
+    acfg.users_path = users_file;
+    authn = std::make_unique<einheit::ui::auth::Authenticator>(acfg);
+    einheit::ui::auth::GateConfig gcfg;
+    gcfg.secure_cookie = !tls_cert.empty() && !tls_key.empty();
+    gcfg.public_paths = {"/assets/base.css", "/theme.css"};
+    gcfg.setup_command = "add a name:role:hash line to " + users_file;
+    einheit::ui::auth::InstallAuth(crow_app, *authn, &engine, gcfg);
+  } else {
+    spdlog::warn("no --users-file: every page is served without a login");
   }
 
   einheit::ui::EventStream events(engine);
@@ -314,6 +339,7 @@ auto main(int argc, char **argv) -> int {
   // for things that don't belong in the rail (auth, network,
   // diagnostics dumps). Renders a placeholder so the link from
   // the rail isn't a 404.
+  einheit::ui::SetLayoutSettingsPath("/settings");
   CROW_ROUTE(crow_app, "/settings")
   ([&engine](const crow::request &req) {
     einheit::ui::RenderArgs args;

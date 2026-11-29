@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+{# Served for every path while there is no account to log in with,
+   or while the account file cannot be read. It says how to fix that
+   and nothing else: no data route answers until it is fixed. #}
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>{{ product }}: set up the web UI</title>
+  <link rel="stylesheet" href="/assets/base.css">
+  <link rel="stylesheet" href="/theme.css">
+  <style>
+    html { background: #101010; color: #f6fafa; }
+    .auth-wrap { max-width: 40rem; margin: 12vh auto; padding: 0 1rem; }
+    .auth-wrap pre { white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <main class="auth-wrap">
+    <section class="card {% if unreadable %}card-bad{% else %}card-info{% endif %}">
+{% if unreadable %}
+      <h1 class="card-title">The web UI account file cannot be read</h1>
+      <p>{{ detail }}</p>
+      <p>Nothing is served until it can. Recreate the account with:</p>
+{% else %}
+      <h1 class="card-title">No web UI account exists yet</h1>
+      <p>This dashboard has no default login, so it shows nothing until
+         an operator creates an account. On the box, as root, run:</p>
+{% endif %}
+      <pre><code>{{ command }}</code></pre>
+      <p>You are asked for the password. Then reload this page.</p>
+    </section>
+  </main>
+</body>
+</html>

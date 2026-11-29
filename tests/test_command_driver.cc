@@ -22,6 +22,7 @@
 #include "einheit/ui/command_driver.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -142,6 +143,22 @@ TEST(CommandDriver, AuditParityUiVsCli) {
   RunAsCli(tree, &cli_side.tx, &cli_session, cli_log.Sink(), op,
            {"configure"});
 
+  // Each daemon issues its own session id, and confd numbers them from
+  // one process-wide counter (cli/src/confd/runtime.cc), so two
+  // runtimes in this process never issue the same one, and the numbers
+  // depend on every session opened earlier in the process. Parity is
+  // that each front-end recorded the session ITS daemon issued, at the
+  // same steps. Capture both and compare records with the id named.
+  const auto ui_sid = driver.SessionId();
+  const auto cli_sid = cli_session.session_id;
+  ASSERT_TRUE(ui_sid.has_value());
+  ASSERT_TRUE(cli_sid.has_value());
+  const auto named = [](const std::optional<std::string> &id,
+                        const std::optional<std::string> &issued) {
+    if (!id) return std::string("<none>");
+    return *id == *issued ? std::string("<issued session>") : *id;
+  };
+
   driver.Drive(op, "set", {"device.hostname", "sw1"});
   RunAsCli(tree, &cli_side.tx, &cli_session, cli_log.Sink(), op,
            {"set", "device.hostname", "sw1"});
@@ -163,7 +180,9 @@ TEST(CommandDriver, AuditParityUiVsCli) {
     EXPECT_EQ(u.command, c.command) << "step " << i;
     EXPECT_EQ(u.wire_command, c.wire_command) << "step " << i;
     EXPECT_EQ(u.args, c.args) << "step " << i;
-    EXPECT_EQ(u.session_id, c.session_id) << "step " << i;
+    EXPECT_EQ(named(u.session_id, ui_sid), named(c.session_id, cli_sid))
+        << "step " << i << ": " << u.session_id.value_or("<none>")
+        << " vs " << c.session_id.value_or("<none>");
     EXPECT_EQ(u.ok, c.ok) << "step " << i;
     EXPECT_EQ(u.outcome, c.outcome) << "step " << i;
   }
@@ -278,6 +297,42 @@ TEST(CommandDriver, RollbackThroughEngine) {
   EXPECT_EQ(s.backend.DeviceState().at("device.hostname"), "alpha");
   // Three real applies reached the box: A, B, and the rollback.
   EXPECT_EQ(s.backend.ApplyCount(), 3);
+}
+
+// ---------------------------------------------------------------------------
+// A UI account's role is the CLI gate of the same name, and a
+// logged-in user drives commands as themselves.
+// ---------------------------------------------------------------------------
+TEST(CommandDriver, UiRolesMapOntoTheCliGates) {
+  namespace auth = ui::auth;
+  EXPECT_EQ(ui::GateFor(auth::Role::Admin), cli::RoleGate::AdminOnly);
+  EXPECT_EQ(ui::GateFor(auth::Role::Operator),
+            cli::RoleGate::OperatorOrAdmin);
+  EXPECT_EQ(ui::GateFor(auth::Role::Viewer),
+            cli::RoleGate::AnyAuthenticated);
+  // The name a role is written as means the same gate to ParseRole.
+  for (const auto r :
+       {auth::Role::Admin, auth::Role::Operator, auth::Role::Viewer}) {
+    EXPECT_EQ(ui::ParseRole(auth::RoleName(r)), ui::GateFor(r));
+  }
+  const auto id = ui::CallerFor(
+      {.user = "carol", .role = auth::Role::Operator}, "192.0.2.7");
+  EXPECT_EQ(id.user, "carol");
+  EXPECT_EQ(id.role, cli::RoleGate::OperatorOrAdmin);
+  EXPECT_EQ(id.transport, "ui");
+  EXPECT_EQ(id.source_addr, "192.0.2.7");
+}
+
+TEST(CommandDriver, ViewerSessionCannotCommit) {
+  ConfdStack side;
+  AuditLog log;
+  ui::CommandDriver driver(ui::BuildConfdCommandTree(), &side.tx,
+                           log.Sink());
+  const auto viewer =
+      ui::CallerFor({.user = "vic", .role = ui::auth::Role::Viewer});
+  const auto res = driver.Drive(viewer, "commit");
+  EXPECT_FALSE(res.ok);
+  EXPECT_EQ(res.status, ui::DriveStatus::RoleForbidden);
 }
 
 }  // namespace

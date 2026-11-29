@@ -1,0 +1,160 @@
+/// @file gate.h
+/// @brief The HTTP side of UI authentication: a Crow middleware that
+/// every request passes, and the login and logout routes.
+///
+/// The gate is a global middleware rather than a wrapper each route
+/// remembers to use, so a route added later is protected without
+/// anyone thinking about it. Until it is armed with InstallAuth it
+/// passes everything through, which is what the framework's own unit
+/// tests rely on; a product binary that serves real data arms it
+/// before it mounts a single route.
+///
+/// Armed, it allows exactly:
+///   - with no accounts yet (or an unreadable account file): the
+///     configured public paths, and for everything else a setup page
+///     saying how to create an account;
+///   - with accounts: the public paths and `/login` to anyone, and
+///     every other path, including WebSocket upgrades, only with a
+///     live session cookie.
+///
+/// WebSocket upgrades need extra care. Crow runs the middleware for
+/// an upgrade but then hands the socket to the WebSocket rule whether
+/// or not the middleware answered, so the gate cannot refuse one by
+/// writing a response. It instead points the request at a path no
+/// rule has, which Crow refuses; and the framework's own WebSocket
+/// routes also check UpgradeAllowed in `onaccept`, so the refusal
+/// does not rest on one mechanism.
+// Copyright (c) 2026 Einheit Networks
+
+#ifndef INCLUDE_EINHEIT_UI_AUTH_GATE_H_
+#define INCLUDE_EINHEIT_UI_AUTH_GATE_H_
+
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include <crow.h>
+
+#include "einheit/ui/auth/authenticator.h"
+
+namespace einheit::ui::render {
+class TemplateEngine;
+}  // namespace einheit::ui::render
+
+namespace einheit::ui::auth {
+
+/// How the gate presents itself.
+struct GateConfig {
+  /// Session cookie name. With `secure_cookie` the `__Host-` prefix
+  /// is added, which tells the browser to accept the cookie only over
+  /// HTTPS, for this exact host, with Path=/.
+  std::string cookie_name = "einheit_session";
+  /// Mark the cookie Secure. Set it whenever the server serves TLS.
+  bool secure_cookie = false;
+  /// Paths served without a session, matched exactly. Only what the
+  /// login and setup pages themselves load belongs here: nothing in
+  /// this list may carry data.
+  std::vector<std::string> public_paths = {"/assets/base.css"};
+  /// Product name shown on the login and setup pages.
+  std::string product = "einheit";
+  /// The command that creates the first account, shown on the setup
+  /// page, e.g. `einheit-f set ui user <name> role admin`.
+  std::string setup_command;
+};
+
+/// The gate's armed state. Shared by the middleware and the routes.
+struct GateState {
+  /// Account file, sessions and limiter. Borrowed.
+  Authenticator *auth = nullptr;
+  /// Renders the login and setup pages. Borrowed; may be null, in
+  /// which case plain-text pages are served.
+  const render::TemplateEngine *templates = nullptr;
+  /// Presentation.
+  GateConfig cfg;
+};
+
+/// Crow middleware. Every request passes `before_handle`.
+struct AuthGate {
+  /// Per-request context Crow keeps for the middleware.
+  struct context {
+    /// The caller, when the request carried a live session.
+    std::optional<Principal> principal;
+  };
+
+  /// Decide whether the request may reach its route.
+  /// @param req Request (its URL is rewritten to refuse an upgrade).
+  /// @param res Response, filled and ended when refused.
+  /// @param ctx Per-request context.
+  void before_handle(crow::request &req, crow::response &res,
+                     context &ctx);
+
+  /// Add the security headers every response carries.
+  /// @param req Request.
+  /// @param res Response.
+  /// @param ctx Per-request context.
+  void after_handle(crow::request &req, crow::response &res,
+                    context &ctx);
+
+  /// Null until InstallAuth arms the gate.
+  std::shared_ptr<GateState> state;
+};
+
+/// The caller of the request this thread is handling, if it carried a
+/// live session. Set by the gate before the route runs, so a route
+/// handler (and the layout render it calls) can read it without the
+/// app. Meaningful only on the thread running the route handler.
+/// @returns The principal, or nullopt.
+auto CurrentPrincipal() -> std::optional<Principal>;
+
+/// Value of cookie `name` in the request's Cookie header.
+/// @param cookie_header The raw header.
+/// @param name Cookie name.
+/// @returns The value, or empty.
+auto CookieValue(std::string_view cookie_header, std::string_view name)
+    -> std::string;
+
+/// A post-login redirect target that cannot leave this site: a path
+/// starting with a single `/`, without control characters or a
+/// backslash. Anything else becomes "/".
+/// @param next Requested target.
+/// @returns A safe local path.
+auto SafeNext(std::string_view next) -> std::string;
+
+/// Whether a request's Origin header, if it has one, names the host
+/// the request was sent to. A browser sends Origin on every POST and
+/// WebSocket upgrade, so a cross-site form or socket fails this.
+/// @param origin Origin header (may be empty).
+/// @param host Host header.
+/// @returns true when absent or same-origin.
+auto SameOrigin(std::string_view origin, std::string_view host) -> bool;
+
+/// The effective cookie name for `cfg`.
+/// @param cfg Gate configuration.
+/// @returns `cfg.cookie_name`, with `__Host-` when secure.
+auto EffectiveCookieName(const GateConfig &cfg) -> std::string;
+
+/// The Set-Cookie value that opens a session.
+/// @param cfg Gate configuration.
+/// @param token Session token.
+/// @returns Header value.
+auto SessionCookie(const GateConfig &cfg, std::string_view token)
+    -> std::string;
+
+/// The Set-Cookie value that removes the session cookie.
+/// @param cfg Gate configuration.
+/// @returns Header value.
+auto ClearedCookie(const GateConfig &cfg) -> std::string;
+
+/// Decide, for a WebSocket route's `onaccept`, whether this upgrade
+/// may proceed. True when the gate is not armed.
+/// @param state The gate's state (null = not armed).
+/// @param req The upgrade request.
+/// @returns true to accept.
+auto UpgradeAllowed(const std::shared_ptr<GateState> &state,
+                    const crow::request &req) -> bool;
+
+}  // namespace einheit::ui::auth
+
+#endif  // INCLUDE_EINHEIT_UI_AUTH_GATE_H_

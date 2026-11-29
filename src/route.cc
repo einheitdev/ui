@@ -11,6 +11,8 @@
 
 #include <spdlog/spdlog.h>
 
+#include "einheit/ui/auth/gate.h"
+
 namespace einheit::ui {
 namespace {
 
@@ -37,6 +39,14 @@ std::mutex &EditorMu() {
   return m;
 }
 std::string &EditorPath() {
+  static std::string p;
+  return p;
+}
+std::mutex &SettingsMu() {
+  static std::mutex m;
+  return m;
+}
+std::string &SettingsPath() {
   static std::string p;
   return p;
 }
@@ -99,6 +109,16 @@ auto SetLayoutEditorPath(std::string path) -> void {
 auto LayoutEditorPath() -> std::string {
   std::lock_guard<std::mutex> lk(EditorMu());
   return EditorPath();
+}
+
+auto SetLayoutSettingsPath(std::string path) -> void {
+  std::lock_guard<std::mutex> lk(SettingsMu());
+  SettingsPath() = std::move(path);
+}
+
+auto LayoutSettingsPath() -> std::string {
+  std::lock_guard<std::mutex> lk(SettingsMu());
+  return SettingsPath();
 }
 
 auto SetLayoutPrimaryNav(nlohmann::json nav) -> void {
@@ -190,6 +210,9 @@ auto Render(const render::TemplateEngine &eng, ResponseFormat fmt,
         }
         meta["shell"] = path;
       }
+      // No settings link unless a binary registered a page for it:
+      // the sidebar draws it only for a non-empty path.
+      if (!meta.contains("settings")) meta["settings"] = LayoutSettingsPath();
       if (!meta.contains("editor")) {
         std::string path;
         {
@@ -197,6 +220,15 @@ auto Render(const render::TemplateEngine &eng, ResponseFormat fmt,
           path = EditorPath();
         }
         meta["editor"] = path;
+      }
+      // Who is logged in, for the sidebar's logout entry. Empty when
+      // the gate is not armed; the layout compares with "" rather
+      // than testing truth, because inja treats "" as true.
+      if (!meta.contains("user")) {
+        const auto who = auth::CurrentPrincipal();
+        meta["user"] = who ? who->user : std::string();
+        meta["role"] =
+            who ? std::string(auth::RoleName(who->role)) : std::string();
       }
       nlohmann::json layout_ctx = nlohmann::json::object();
       layout_ctx["meta"] = std::move(meta);
