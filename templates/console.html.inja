@@ -125,7 +125,7 @@
 {% if existsIn(meta.console.pending, "actions") %}
     <span class="c-pending-actions">
 {% for a in meta.console.pending.actions %}
-      <button type="button" class="c-btn{% if a.solid %} c-btn-solid c-btn-amber{% endif %}" data-post="{{ a.post }}" data-body="{{ a.body }}"{% if a.confirm != "" %} data-confirm="{{ a.confirm }}"{% endif %}>{{ a.label }}</button>
+      <button type="button" class="c-btn{% if a.solid %} c-btn-solid c-btn-amber{% endif %}" data-post="{{ a.post }}" data-body="{{ a.body }}"{% if a.confirm != "" %} data-confirm="{{ a.confirm }}"{% if existsIn(a, "confirm_effect") %} data-confirm-effect="{{ a.confirm_effect }}"{% endif %}{% if existsIn(a, "confirm_ok") %} data-confirm-ok="{{ a.confirm_ok }}"{% endif %}{% if existsIn(a, "confirm_kind") %} data-confirm-kind="{{ a.confirm_kind }}"{% endif %}{% endif %}>{{ a.label }}</button>
 {% endfor %}
     </span>
 {% endif %}

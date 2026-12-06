@@ -25,7 +25,9 @@
 //                            The reply {ok, next, error} reloads the
 //                            page, goes to `next`, or shows `error`
 //                            in the nearest [data-error].
-//                            [data-confirm] asks first.
+//                            [data-confirm] asks first, in the console's
+//                            own dialog (see ask()), with
+//                            data-confirm-text, -effect, -kind, -ok.
 (function () {
   'use strict';
 
@@ -745,8 +747,268 @@
     return out;
   }
 
+  // ---- dialogs ------------------------------------------------------------
+
+  // The console asks in its own dialog, never the browser's: no
+  // confirm(), prompt() or alert() anywhere. A <dialog> opened with
+  // showModal() keeps focus inside it, closes on Esc and dims the page;
+  // Enter submits its form, and focus goes back to what opened it.
+  //
+  // ask({title, text, effect, kind, ok, cancel, extra, fields}) resolves
+  // to null when it is dismissed, {extra: true} for the middle button,
+  // and otherwise to the fields' values by name ({} with no fields).
+  //   kind    'danger' or 'immediate': how `effect` and the primary
+  //           button are drawn.
+  //   effect  what happens when the primary button is pressed, said
+  //           plainly; required reading for anything destructive.
+  //   fields  [{name, label, value, placeholder, hint, suffix,
+  //             type: 'text' (default), 'textarea' or 'checkbox',
+  //             options: [...] or [{value, label}] for a select,
+  //             file: true (a textarea that can be filled from a file
+  //             the person picks),
+  //             showIf(values) -> whether the field applies now,
+  //             validate(value, values) -> '' or why it is refused,
+  //             normalise(value) -> the value to return}].
+  //   wide    true for a dialog that holds a list or a long text.
+  var dialogCount = 0;
+
+  function make(tag, cls, text) {
+    var e = doc.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  function ask(opts) {
+    opts = opts || {};
+    var id = 'c-dialog-' + (++dialogCount);
+    var opener = doc.activeElement;
+    var dlg = make('dialog', 'c-dialog');
+    dlg.setAttribute('aria-labelledby', id + '-title');
+    if (opts.kind) dlg.dataset.kind = opts.kind;
+    if (opts.wide) dlg.dataset.wide = 'true';
+    var form = make('form', 'c-dialog-form');
+    form.noValidate = true;
+    form.autocomplete = 'off';
+    var title = make('h2', 'c-dialog-title', opts.title || 'Are you sure?');
+    title.id = id + '-title';
+    form.appendChild(title);
+    var described = [];
+    if (opts.text) {
+      var text = make('p', 'c-dialog-text', opts.text);
+      text.id = id + '-text';
+      described.push(text.id);
+      form.appendChild(text);
+    }
+    var inputs = [];
+    (opts.fields || []).forEach(function (f, i) {
+      var label = make('label', 'c-fld c-dialog-fld');
+      var row = make('span', 'c-dialog-input');
+      var input;
+      if (f.options) {
+        input = make('select');
+        f.options.forEach(function (o) {
+          var opt = make('option', '', typeof o === 'string' ? o : o.label);
+          opt.value = typeof o === 'string' ? o : o.value;
+          input.appendChild(opt);
+        });
+        input.value = f.value || input.options[0].value;
+      } else if (f.type === 'textarea') {
+        input = make('textarea');
+        input.rows = f.rows || 8;
+        input.value = f.value || '';
+      } else {
+        input = make('input');
+        if (f.type === 'checkbox') {
+          input.type = 'checkbox';
+          input.checked = Boolean(f.value);
+          label.classList.add('c-dialog-check');
+        } else {
+          input.value = f.value || '';
+        }
+      }
+      input.name = f.name;
+      input.id = id + '-f' + i;
+      input.spellcheck = false;
+      if (f.placeholder) input.placeholder = f.placeholder;
+      var caption = make('span', '', f.label || f.name);
+      if (f.type === 'checkbox') {
+        row.appendChild(input);
+        row.appendChild(caption);
+      } else {
+        label.appendChild(caption);
+        row.appendChild(input);
+      }
+      if (f.suffix) row.appendChild(make('span', 'c-dialog-suffix', f.suffix));
+      label.appendChild(row);
+      if (f.file) {
+        // The file is read here, in the page: its text goes into the
+        // field, where it can be read before anything is sent.
+        var pick = make('input', 'c-dialog-file');
+        pick.type = 'file';
+        pick.setAttribute('aria-label', 'Fill from a file');
+        pick.addEventListener('change', function () {
+          var file = pick.files && pick.files[0];
+          if (!file) return;
+          var reader = new FileReader();
+          reader.onload = function () {
+            input.value = String(reader.result);
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+          };
+          reader.readAsText(file);
+        });
+        label.appendChild(pick);
+      }
+      var note = make('small', 'c-dialog-note', f.hint || '');
+      note.id = id + '-n' + i;
+      input.setAttribute('aria-describedby', note.id);
+      label.appendChild(note);
+      form.appendChild(label);
+      inputs.push({ field: f, input: input, note: note, label: label });
+    });
+    if (opts.effect) {
+      var effect = make('p', 'c-dialog-effect', opts.effect);
+      effect.id = id + '-effect';
+      described.push(effect.id);
+      form.appendChild(effect);
+    }
+    if (described.length) {
+      dlg.setAttribute('aria-describedby', described.join(' '));
+    }
+    var actions = make('div', 'c-dialog-actions');
+    var cancel = make('button', 'c-btn', opts.cancel || 'Cancel');
+    cancel.type = 'button';
+    cancel.dataset.dialog = 'cancel';
+    actions.appendChild(cancel);
+    var extra = null;
+    if (opts.extra) {
+      extra = make('button', 'c-btn', opts.extra);
+      extra.type = 'button';
+      extra.dataset.dialog = 'extra';
+      actions.appendChild(extra);
+    }
+    var ok = make('button', 'c-btn c-btn-solid', opts.ok || 'Continue');
+    ok.type = 'submit';
+    ok.dataset.dialog = 'ok';
+    actions.appendChild(ok);
+    form.appendChild(actions);
+    dlg.appendChild(form);
+
+    // Says why a field is refused, under the field; true if none is.
+    function valueOf(it) {
+      if (it.field.type === 'checkbox') return it.input.checked ? 'true' : '';
+      return it.input.value;
+    }
+    function current() {
+      var values = {};
+      inputs.forEach(function (it) { values[it.field.name] = valueOf(it); });
+      return values;
+    }
+    // A field that does not apply is hidden and not judged.
+    function applies() {
+      var values = current();
+      inputs.forEach(function (it) {
+        it.label.hidden = Boolean(it.field.showIf) &&
+                          !it.field.showIf(values);
+      });
+    }
+    function validate(show) {
+      var good = true;
+      var values = current();
+      inputs.forEach(function (it) {
+        var why = it.field.validate && !it.label.hidden
+            ? it.field.validate(valueOf(it), values) : '';
+        if (why) good = false;
+        if (!show && why) return;
+        it.note.textContent = why || it.field.hint || '';
+        it.note.dataset.state = why ? 'bad' : '';
+        if (why) {
+          it.input.setAttribute('aria-invalid', 'true');
+        } else {
+          it.input.removeAttribute('aria-invalid');
+        }
+      });
+      return good;
+    }
+
+    return new Promise(function (resolve) {
+      var result = null;
+      function finish(value) {
+        result = value;
+        dlg.close();
+      }
+      inputs.forEach(function (it) {
+        var again = function () {
+          applies();
+          // Once a field has been refused, it is judged as it is typed.
+          validate(it.input.hasAttribute('aria-invalid'));
+          if (opts.onInput) opts.onInput(current(), dlg);
+        };
+        it.input.addEventListener('input', again);
+        it.input.addEventListener('change', again);
+      });
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (!validate(true)) {
+          var bad = $('[aria-invalid]', form);
+          if (bad) bad.focus();
+          return;
+        }
+        var values = {};
+        inputs.forEach(function (it) {
+          if (it.label.hidden) { values[it.field.name] = ''; return; }
+          values[it.field.name] = it.field.normalise
+              ? it.field.normalise(valueOf(it)) : valueOf(it);
+        });
+        finish(values);
+      });
+      cancel.addEventListener('click', function () { finish(null); });
+      if (extra) {
+        extra.addEventListener('click', function () {
+          finish({ extra: true });
+        });
+      }
+      // A click on the dimmed page is a click on the dialog itself.
+      dlg.addEventListener('mousedown', function (e) {
+        if (e.target === dlg) finish(null);
+      });
+      dlg.addEventListener('close', function () {
+        dlg.remove();
+        if (opener && opener.focus && doc.contains(opener)) opener.focus();
+        resolve(result);
+      });
+      (doc.querySelector('.c-app, .c-auth') || doc.body).appendChild(dlg);
+      applies();
+      dlg.showModal();
+      if (inputs.length) {
+        inputs[0].input.focus();
+        if (inputs[0].input.select) inputs[0].input.select();
+      } else {
+        ok.focus();
+      }
+    });
+  }
+
+  // What an element's data-confirm* attributes ask.
+  function confirmOf(el) {
+    return {
+      title: el.dataset.confirm,
+      text: el.dataset.confirmText || '',
+      effect: el.dataset.confirmEffect || '',
+      kind: el.dataset.confirmKind || '',
+      ok: el.dataset.confirmOk || 'Continue',
+    };
+  }
+
   function runPost(el) {
-    if (el.dataset.confirm && !window.confirm(el.dataset.confirm)) return;
+    if (el.dataset.confirm) {
+      ask(confirmOf(el)).then(function (yes) { if (yes) doPost(el); });
+      return;
+    }
+    doPost(el);
+  }
+
+  function doPost(el) {
     var form = el.tagName === 'FORM' ? el : el.closest('form');
     var body = formValues(form);
     if (el.dataset.body) {
@@ -758,9 +1020,20 @@
     var errorBox = $('[data-error]', scope) || $('[data-error]');
     if (errorBox) errorBox.hidden = true;
     el.disabled = true;
-    postJson(el.dataset.post, body).then(function (j) {
+    function refused(text) {
       el.disabled = false;
+      if (errorBox) {
+        errorBox.textContent = text;
+        errorBox.hidden = false;
+        errorBox.scrollIntoView({ block: 'nearest' });
+      } else {
+        ask({ title: 'It did not work', text: text, ok: 'Close',
+              cancel: 'Dismiss' });
+      }
+    }
+    postJson(el.dataset.post, body).then(function (j) {
       if (j.ok) {
+        el.disabled = false;
         doc.dispatchEvent(new CustomEvent('console:posted', {
           detail: { el: el, reply: j },
         }));
@@ -768,22 +1041,24 @@
         if (j.next) { location.href = j.next; } else { location.reload(); }
         return;
       }
-      var text = j.error || 'It did not work, and the box did not say why.';
-      if (errorBox) {
-        errorBox.textContent = text;
-        errorBox.hidden = false;
-        errorBox.scrollIntoView({ block: 'nearest' });
-      } else {
-        window.alert(text);
-      }
+      refused(j.error || 'It did not work, and the box did not say why.');
     }).catch(function () {
-      el.disabled = false;
-      if (errorBox) {
-        errorBox.textContent = 'The dashboard did not answer.';
-        errorBox.hidden = false;
-      }
+      refused('The dashboard did not answer.');
     });
   }
+
+  // HTMX asks through the same dialog: hx-confirm raises htmx:confirm
+  // before it would call the browser's own.
+  doc.addEventListener('htmx:confirm', function (e) {
+    if (!e.detail || !e.detail.question) return;
+    e.preventDefault();
+    var el = e.detail.elt;
+    var opts = el ? confirmOf(el) : {};
+    opts.title = e.detail.question;
+    ask(opts).then(function (yes) {
+      if (yes) e.detail.issueRequest(true);
+    });
+  });
 
   // ---- keyboard -----------------------------------------------------------
 
@@ -903,7 +1178,7 @@
       }
     });
     // For a page's own script: the same POST, and the theme's colours.
-    window.Console = { postJson: postJson, cssVar: cssVar };
+    window.Console = { postJson: postJson, cssVar: cssVar, ask: ask };
     // For the end-to-end test: the page finished wiring itself up.
     root.dataset.consoleReady = 'true';
   }

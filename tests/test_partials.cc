@@ -127,7 +127,10 @@ TEST(ConsoleLayout, APendingChangeOffersItsActionsAndAPageItsScripts) {
          {"solid", true}, {"confirm", ""}},
         {{"label", "Revert now"}, {"post", "/revert"},
          {"body", R"({"why": "x"})"}, {"solid", false},
-         {"confirm", "Put it back?"}}}}};
+         {"confirm", "Put it back?"},
+         {"confirm_effect", "The previous one is loaded at once."},
+         {"confirm_ok", "Revert now"},
+         {"confirm_kind", "immediate"}}}}};
   const nlohmann::json ctx = {
       {"meta",
        {{"title", "t"}, {"active", ""}, {"user", "ab"}, {"role", "admin"},
@@ -140,6 +143,10 @@ TEST(ConsoleLayout, APendingChangeOffersItsActionsAndAPageItsScripts) {
        {"change reverts in 4:12", "href=\"/changes/7\"",
         "data-post=\"/confirm\"", "c-btn-solid c-btn-amber",
         "data-post=\"/revert\"", "data-confirm=\"Put it back?\"",
+        // What the console's own dialog says and how it is drawn.
+        "data-confirm-effect=\"The previous one is loaded at once.\"",
+        "data-confirm-ok=\"Revert now\"",
+        "data-confirm-kind=\"immediate\"",
         // A body is JSON in an attribute: escaped there, decoded by
         // the browser, parsed by console.js.
         "data-body=\"{&quot;why&quot;: &quot;x&quot;}\"",
