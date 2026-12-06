@@ -520,9 +520,11 @@ auto InstallNotFound(App &app, const render::TemplateEngine *templates)
   // before any middleware runs, the gate included, and a rule is the
   // only thing it does not.
   app.route_dynamic("/<path>")
-      .methods(crow::HTTPMethod::Get, crow::HTTPMethod::Head,
-               crow::HTTPMethod::Post, crow::HTTPMethod::Put,
-               crow::HTTPMethod::Patch, crow::HTTPMethod::Delete)(
+      // Not HEAD: Crow answers a HEAD from the GET rules when no HEAD
+      // rule matches, and a HEAD rule here would match before them.
+      .methods(crow::HTTPMethod::Get, crow::HTTPMethod::Post,
+               crow::HTTPMethod::Put, crow::HTTPMethod::Patch,
+               crow::HTTPMethod::Delete)(
           [templates](const crow::request &req,
                       std::string /*path*/) -> crow::response {
             if (templates != nullptr) {

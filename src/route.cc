@@ -65,6 +65,10 @@ std::string &DefaultLayout() {
   static std::string l = "layout";
   return l;
 }
+LayoutMetaProvider &MetaProvider() {
+  static LayoutMetaProvider p;
+  return p;
+}
 nlohmann::json &PrimaryNav() {
   static nlohmann::json n = nlohmann::json::array();
   return n;
@@ -128,6 +132,11 @@ auto LayoutSettingsPath() -> std::string {
 auto SetLayoutPrimaryNav(nlohmann::json nav) -> void {
   std::lock_guard<std::mutex> lk(PrimaryMu());
   PrimaryNav() = std::move(nav);
+}
+
+auto SetLayoutMetaProvider(LayoutMetaProvider provider) -> void {
+  std::lock_guard<std::mutex> lk(PrimaryMu());
+  MetaProvider() = std::move(provider);
 }
 
 auto SetDefaultLayout(std::string layout) -> void {
@@ -248,6 +257,25 @@ auto Render(const render::TemplateEngine &eng, ResponseFormat fmt,
       // hx-headers and every form's hidden field. Empty without a
       // session.
       if (!meta.contains("csrf")) meta["csrf"] = auth::CurrentCsrfToken();
+      // What the product's shell needs on every page (its navigation
+      // with live counts, its status bar). Asked last, on the request's
+      // thread, so the provider can read the caller; a key the route
+      // set itself wins.
+      {
+        LayoutMetaProvider provider;
+        {
+          std::lock_guard<std::mutex> lk(PrimaryMu());
+          provider = MetaProvider();
+        }
+        if (provider) {
+          const auto extra = provider();
+          if (extra.is_object()) {
+            for (const auto &[k, v] : extra.items()) {
+              if (!meta.contains(k)) meta[k] = v;
+            }
+          }
+        }
+      }
       nlohmann::json layout_ctx = nlohmann::json::object();
       layout_ctx["meta"] = std::move(meta);
       layout_ctx["data"] = args.data;

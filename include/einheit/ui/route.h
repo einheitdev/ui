@@ -10,6 +10,7 @@
 #define INCLUDE_EINHEIT_UI_ROUTE_H_
 
 #include <expected>
+#include <functional>
 #include <string>
 #include <string_view>
 
@@ -149,6 +150,18 @@ auto LayoutSettingsPath() -> std::string;
 /// startup and every page-format render backfills from it.
 /// @param nav Pre-built JSON array (typically `NavToJson(...)`).
 auto SetLayoutPrimaryNav(nlohmann::json nav) -> void;
+
+/// Supplies layout metadata a product's shell needs on every page.
+using LayoutMetaProvider = std::function<nlohmann::json()>;
+
+/// Register the function Render asks, for every page it wraps in a
+/// layout, for extra `meta` keys: the console layout's `meta.console`
+/// (navigation with live counts, status bar) comes from here, so an
+/// error page and a page that knows nothing of the shell have it too.
+/// Called on the thread handling the request. Keys the route's own
+/// RenderArgs::meta already has are kept.
+/// @param provider Returns a JSON object; an empty function removes it.
+auto SetLayoutMetaProvider(LayoutMetaProvider provider) -> void;
 
 /// Set the layout the framework's own pages (RenderError) are wrapped
 /// in. "layout" by default; a product that selects another shell for

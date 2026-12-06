@@ -67,6 +67,8 @@ HTTP to the Hyper-DERP daemon's `/api/v1/...` endpoints.
   - `server.h` — Crow bring-up + TLS
   - `render/template_engine.h` — inja wrapper with multi-root search
 - `src/` — implementations mirror headers
+- `templates/console.html.inja`, `assets/console/` — the console
+  layout, an opt-in second shell (see CLAUDE.md, "Two layouts")
 - `templates/` — shared inja partials (`layout`, `partials/card`,
   `partials/table`, `partials/badge`, `partials/error`,
   `partials/status`, `partials/log_entry`, `partials/button`,

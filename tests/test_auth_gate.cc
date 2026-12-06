@@ -367,6 +367,17 @@ TEST_F(Gate, LoginOpensASessionAndLogoutEndsIt) {
   auto missing = c.Get("/no-such-route", {{"Cookie", cookie}});
   ASSERT_TRUE(missing);
   EXPECT_EQ(missing->status, 404);
+  // The rule that answers it shadows no real route, for any method: a
+  // HEAD of a page is still that page's.
+  auto head = c.Head("/data", {{"Cookie", cookie}});
+  ASSERT_TRUE(head);
+  EXPECT_EQ(head->status, 200);
+  auto head_missing = c.Head("/no-such-route", {{"Cookie", cookie}});
+  ASSERT_TRUE(head_missing);
+  EXPECT_EQ(head_missing->status, 404);
+  auto public_head = c.Head("/public.css");
+  ASSERT_TRUE(public_head);
+  EXPECT_EQ(public_head->status, 200);
 
   // Logging out changes something, so it needs the session's token.
   auto bare = c.Post("/logout", httplib::Headers{{"Cookie", cookie}}, "",

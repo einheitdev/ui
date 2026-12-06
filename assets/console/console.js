@@ -1,0 +1,812 @@
+// console.js: behaviour of the console layout
+// (templates/console.html.inja). No framework and no build step.
+//
+// What the markup asks for, by attribute:
+//
+//   body[data-live-url]      polled for the shell's live values: the
+//                            reply {text, state, show} is applied to
+//                            every [data-live], [data-live-state] and
+//                            [data-live-show] of that key.
+//   [data-poll]              a region replaced by the fragment at that
+//                            URL every data-poll-ms. [data-pausable]
+//                            regions stop while the page is paused.
+//   [data-plot-url]          a uPlot time series fed from that URL.
+//   [data-seg]               a segmented control that sets a query
+//                            parameter (the time range).
+//   [data-filter], [data-chips]  the free filter and its key=value
+//                            chips; both live in the page's URL.
+//   table[data-keys]         rows move with j/k, Enter opens the
+//                            inspector ([data-inspector]), Esc closes.
+//   [data-nav]               a navigation target the command field
+//                            finds; [data-key] makes it `g <key>`.
+(function () {
+  'use strict';
+
+  var doc = document;
+  var root = doc.documentElement;
+
+  function $(sel, el) { return (el || doc).querySelector(sel); }
+  function $$(sel, el) {
+    return Array.prototype.slice.call((el || doc).querySelectorAll(sel));
+  }
+  function cssVar(name) {
+    return getComputedStyle(root).getPropertyValue(name).trim();
+  }
+
+  // ---- the page's query: range, filter, chips -----------------------
+
+  var CHIP_KEYS = ['zone', 'src', 'dst', 'port', 'rule', 'proto', 'state'];
+
+  function params() { return new URLSearchParams(location.search); }
+  function setParams(p) {
+    var q = p.toString();
+    history.replaceState(null, '', location.pathname + (q ? '?' + q : ''));
+    refreshAll();
+  }
+  function withQuery(url) {
+    var q = params().toString();
+    if (!q) return url;
+    return url + (url.indexOf('?') < 0 ? '?' : '&') + q;
+  }
+
+  // ---- theme ---------------------------------------------------------
+
+  function setTheme(t) {
+    root.dataset.theme = t;
+    try { localStorage.setItem('einheit:theme', t); } catch (e) { /* off */ }
+    $$('[data-theme-label]').forEach(function (el) {
+      el.textContent = t === 'dark' ? 'Light theme' : 'Dark theme';
+    });
+    $$('[data-theme-icon] use').forEach(function (el) {
+      el.setAttribute('href', '/assets/console/icons.svg#' +
+                              (t === 'dark' ? 'sun' : 'moon'));
+    });
+    plots.forEach(function (p) { p.rebuild(); });
+  }
+
+  // ---- menus ----------------------------------------------------------
+
+  function closeMenus(except) {
+    $$('.c-menu').forEach(function (m) {
+      if (m !== except) m.hidden = true;
+    });
+    $$('[aria-expanded="true"]').forEach(function (b) {
+      if (!except || b.getAttribute('aria-controls') !== except.id) {
+        b.setAttribute('aria-expanded', 'false');
+      }
+    });
+  }
+
+  // ---- command field ---------------------------------------------------
+
+  var cmd = { input: null, menu: null, items: [], at: 0 };
+
+  function navTargets() {
+    return $$('[data-nav]').map(function (a) {
+      return {
+        label: a.dataset.nav,
+        href: a.getAttribute('href'),
+        key: a.dataset.key || '',
+      };
+    });
+  }
+
+  function renderCmd() {
+    var q = cmd.input.value.trim().toLowerCase();
+    var words = q.split(/\s+/).filter(Boolean);
+    cmd.items = navTargets().filter(function (t) {
+      var hay = t.label.toLowerCase();
+      return words.every(function (w) { return hay.indexOf(w) >= 0; });
+    });
+    if (cmd.at >= cmd.items.length) cmd.at = 0;
+    cmd.menu.textContent = '';
+    if (!cmd.items.length) {
+      var none = doc.createElement('div');
+      none.className = 'c-menu-empty';
+      none.textContent = 'No page matches. Commands arrive with the ' +
+                         'change pipeline.';
+      cmd.menu.appendChild(none);
+    }
+    cmd.items.forEach(function (t, i) {
+      var a = doc.createElement('a');
+      a.className = 'c-menu-item';
+      a.href = t.href;
+      a.setAttribute('role', 'option');
+      a.setAttribute('aria-selected', i === cmd.at ? 'true' : 'false');
+      a.textContent = t.label;
+      if (t.key) {
+        var hint = doc.createElement('span');
+        hint.className = 'c-hint';
+        hint.textContent = 'g ' + t.key;
+        a.appendChild(hint);
+      }
+      cmd.menu.appendChild(a);
+    });
+    cmd.menu.hidden = false;
+  }
+
+  function initCmd() {
+    cmd.input = $('[data-cmd]');
+    cmd.menu = $('#c-cmd-menu');
+    if (!cmd.input || !cmd.menu) return;
+    cmd.input.addEventListener('focus', function () {
+      closeMenus(cmd.menu);
+      renderCmd();
+    });
+    cmd.input.addEventListener('input', function () {
+      cmd.at = 0;
+      renderCmd();
+    });
+    cmd.input.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        var n = cmd.items.length || 1;
+        cmd.at = (cmd.at + (e.key === 'ArrowDown' ? 1 : n - 1)) % n;
+        renderCmd();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (cmd.items[cmd.at]) location.href = cmd.items[cmd.at].href;
+      } else if (e.key === 'Escape') {
+        e.stopPropagation();
+        cmd.input.value = '';
+        cmd.menu.hidden = true;
+        cmd.input.blur();
+      }
+    });
+  }
+
+  // ---- live shell values -------------------------------------------------
+
+  function applyLive(j) {
+    Object.keys(j.text || {}).forEach(function (k) {
+      $$('[data-live="' + k + '"]').forEach(function (el) {
+        if (el.textContent !== j.text[k]) el.textContent = j.text[k];
+      });
+    });
+    Object.keys(j.state || {}).forEach(function (k) {
+      $$('[data-live-state="' + k + '"]').forEach(function (el) {
+        el.dataset.state = j.state[k];
+      });
+    });
+    Object.keys(j.show || {}).forEach(function (k) {
+      $$('[data-live-show="' + k + '"]').forEach(function (el) {
+        el.hidden = !j.show[k];
+      });
+    });
+  }
+
+  function getJson(url) {
+    return fetch(url, {
+      headers: { 'Accept': 'application/json' },
+      credentials: 'same-origin',
+    }).then(function (r) {
+      if (r.status === 401) { location.href = '/login'; }
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    });
+  }
+
+  function getText(url) {
+    return fetch(url, {
+      headers: { 'HX-Request': 'true' },
+      credentials: 'same-origin',
+    }).then(function (r) {
+      if (r.status === 401) { location.href = '/login'; }
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.text();
+    });
+  }
+
+  function every(ms, fn) {
+    fn();
+    return setInterval(function () {
+      if (!doc.hidden) fn();
+    }, ms);
+  }
+
+  function initLive() {
+    var url = doc.body.dataset.liveUrl;
+    if (!url) return;
+    every(2000, function () {
+      getJson(url).then(applyLive).catch(function () {
+        applyLive({
+          text: { fd: 'the dashboard is not answering' },
+          state: { fd: 'bad', node: 'bad' },
+        });
+      });
+    });
+  }
+
+  function initClock() {
+    var el = $('[data-clock]');
+    if (!el) return;
+    var fmt = new Intl.DateTimeFormat(undefined, {
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+      hour12: false, timeZoneName: 'short',
+    });
+    every(1000, function () { el.textContent = fmt.format(new Date()); });
+  }
+
+  // ---- polled regions ------------------------------------------------------
+
+  var paused = false;
+  var polls = [];
+
+  function restoreSelection(el) {
+    var id = el.dataset.selected;
+    if (!id) return;
+    var row = $('tr[data-row="' + CSS.escape(id) + '"]', el);
+    if (row) row.setAttribute('aria-selected', 'true');
+  }
+
+  function Poll(el) {
+    this.el = el;
+    this.url = el.dataset.poll;
+    this.ms = parseInt(el.dataset.pollMs || '2000', 10);
+    this.pausable = el.hasAttribute('data-pausable');
+    this.busy = false;
+    var self = this;
+    this.timer = setInterval(function () {
+      if (!doc.hidden) self.tick(false);
+    }, this.ms);
+  }
+  Poll.prototype.tick = function (force) {
+    if (this.busy || (this.pausable && paused && !force)) return;
+    var self = this;
+    this.busy = true;
+    getText(withQuery(this.url)).then(function (html) {
+      self.busy = false;
+      if (self.pausable && paused && !force) return;
+      if (html === self.last) return;
+      self.last = html;
+      self.el.innerHTML = html;
+      restoreSelection(self.el);
+      self.el.removeAttribute('data-stale');
+    }).catch(function () {
+      self.busy = false;
+      self.el.setAttribute('data-stale', 'true');
+    });
+  };
+
+  function initPolls() {
+    $$('[data-poll]').forEach(function (el) { polls.push(new Poll(el)); });
+  }
+
+  function refreshAll() {
+    polls.forEach(function (p) { p.tick(true); });
+    plots.forEach(function (p) { p.load(); });
+    renderChips();
+    syncControls();
+  }
+
+  function setPaused(on) {
+    paused = on;
+    $$('[data-pause]').forEach(function (b) {
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      var label = $('[data-pause-label]', b);
+      if (label) label.textContent = on ? 'Resume' : 'Pause';
+      var use = $('use', b);
+      if (use) {
+        use.setAttribute('href', '/assets/console/icons.svg#' +
+                                 (on ? 'play' : 'pause'));
+      }
+    });
+    $$('[data-live-dot]').forEach(function (d) {
+      d.dataset.state = on ? 'paused' : 'live';
+    });
+    $$('[data-live-word]').forEach(function (d) {
+      d.textContent = on ? 'paused' : 'live';
+    });
+    if (!on) refreshAll();
+  }
+
+  // ---- range, filter, chips -----------------------------------------------
+
+  function syncControls() {
+    var p = params();
+    $$('[data-seg]').forEach(function (seg) {
+      var cur = p.get(seg.dataset.seg) || seg.dataset.default || '';
+      $$('button', seg).forEach(function (b) {
+        b.setAttribute('aria-pressed',
+                       b.dataset.value === cur ? 'true' : 'false');
+      });
+    });
+    $$('[data-range-label]').forEach(function (el) {
+      el.textContent = p.get('range') || el.dataset.default || '';
+    });
+  }
+
+  function renderChips() {
+    var box = $('[data-chips]');
+    if (!box) return;
+    var p = params();
+    box.textContent = '';
+    CHIP_KEYS.forEach(function (k) {
+      p.getAll(k).forEach(function (v) {
+        var chip = doc.createElement('span');
+        chip.className = 'c-chip';
+        chip.textContent = k + ' = ' + v + ' ';
+        var x = doc.createElement('button');
+        x.type = 'button';
+        x.setAttribute('aria-label', 'Remove filter ' + k + ' ' + v);
+        x.textContent = '×';
+        x.addEventListener('click', function () {
+          var q = params();
+          var rest = q.getAll(k).filter(function (o) { return o !== v; });
+          q.delete(k);
+          rest.forEach(function (o) { q.append(k, o); });
+          setParams(q);
+        });
+        chip.appendChild(x);
+        box.appendChild(chip);
+      });
+    });
+  }
+
+  function addChip(k, v) {
+    var q = params();
+    if (q.getAll(k).indexOf(v) < 0) q.append(k, v);
+    setParams(q);
+  }
+
+  function initFilter() {
+    var input = $('[data-filter]');
+    if (!input) return;
+    input.value = params().get('q') || '';
+    var timer = null;
+    function apply() {
+      var q = params();
+      if (input.value.trim()) {
+        q.set('q', input.value.trim());
+      } else {
+        q.delete('q');
+      }
+      setParams(q);
+    }
+    input.addEventListener('input', function () {
+      clearTimeout(timer);
+      timer = setTimeout(apply, 250);
+    });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        // `key=value` becomes a chip; anything else stays free text.
+        var m = input.value.trim().match(/^(\w+)\s*=\s*(\S+)$/);
+        if (m && CHIP_KEYS.indexOf(m[1]) >= 0) {
+          clearTimeout(timer);
+          input.value = '';
+          var q = params();
+          q.delete('q');
+          if (q.getAll(m[1]).indexOf(m[2]) < 0) q.append(m[1], m[2]);
+          setParams(q);
+        }
+      } else if (e.key === 'Escape') {
+        e.stopPropagation();
+        input.blur();
+      }
+    });
+  }
+
+  // ---- tables and the inspector -------------------------------------------
+
+  function keyTable() { return $('[data-keys]'); }
+  function rowsOf(t) { return $$('tr[data-row]', t); }
+  function selectedRow(t) { return $('tr[aria-selected="true"]', t); }
+
+  function selectRow(row, open) {
+    var t = row.closest('[data-keys]');
+    if (!t) return;
+    rowsOf(t).forEach(function (r) { r.removeAttribute('aria-selected'); });
+    row.setAttribute('aria-selected', 'true');
+    t.dataset.selected = row.dataset.row;
+    row.scrollIntoView({ block: 'nearest' });
+    if (open) openInspector(t, row);
+  }
+
+  function showTab(dock, name) {
+    $$('.c-tab', dock).forEach(function (b) {
+      b.setAttribute('aria-selected',
+                     b.dataset.tab === name ? 'true' : 'false');
+    });
+    $$('[data-tabpanel]', dock).forEach(function (p) {
+      p.hidden = p.dataset.tabpanel !== name;
+    });
+    dock.dataset.tab = name;
+  }
+
+  function fillInspector(dock, html, title) {
+    var body = $('[data-inspector-body]', dock);
+    body.innerHTML = html;
+    var head = $('[data-inspector-title]', dock);
+    var own = $('[data-title]', body);
+    if (head) head.textContent = own ? own.dataset.title : (title || '');
+    var want = dock.dataset.tab;
+    var has = want && $('.c-tab[data-tab="' + want + '"]', body);
+    var first = $('.c-tab', body);
+    if (first) showTab(dock, has ? want : first.dataset.tab);
+    dock.hidden = false;
+  }
+
+  function rawPanel(raw) {
+    var pre = doc.createElement('pre');
+    pre.className = 'c-raw';
+    try {
+      pre.textContent = JSON.stringify(JSON.parse(raw), null, 2);
+    } catch (e) {
+      pre.textContent = raw;
+    }
+    return '<div class="c-tabs" role="tablist"><button type="button" ' +
+           'class="c-tab" role="tab" data-tab="raw">Raw</button></div>' +
+           '<div class="c-tabpanel" data-tabpanel="raw">' + pre.outerHTML +
+           '</div>';
+  }
+
+  function openInspector(t, row) {
+    var dock = $('[data-inspector]');
+    if (!dock) return;
+    var title = row.dataset.title || '';
+    if (t.dataset.inspectUrl) {
+      var sep = t.dataset.inspectUrl.indexOf('?') < 0 ? '?' : '&';
+      getText(t.dataset.inspectUrl + sep + 'id=' +
+              encodeURIComponent(row.dataset.row))
+        .then(function (html) { fillInspector(dock, html, title); })
+        .catch(function () {
+          fillInspector(dock, '<div class="c-empty" data-state="bad">' +
+                              '<strong>Could not load this row.</strong>' +
+                              '</div>', title);
+        });
+    } else if (row.dataset.raw) {
+      fillInspector(dock, rawPanel(row.dataset.raw), title);
+    }
+  }
+
+  function closeInspector() {
+    var dock = $('[data-inspector]');
+    if (!dock || dock.hidden) return false;
+    dock.hidden = true;
+    var t = keyTable();
+    if (t) {
+      rowsOf(t).forEach(function (r) { r.removeAttribute('aria-selected'); });
+      delete t.dataset.selected;
+    }
+    return true;
+  }
+
+  function moveRow(delta) {
+    var t = keyTable();
+    if (!t) return;
+    var rows = rowsOf(t);
+    if (!rows.length) return;
+    var cur = rows.indexOf(selectedRow(t));
+    var next = cur < 0 ? (delta > 0 ? 0 : rows.length - 1)
+                       : Math.max(0, Math.min(rows.length - 1, cur + delta));
+    var dock = $('[data-inspector]');
+    selectRow(rows[next], dock && !dock.hidden);
+  }
+
+  // ---- plots --------------------------------------------------------------
+
+  var plots = [];
+  var SERIES_VAR = {
+    blue: '--c-blue', red: '--c-red', muted: '--c-muted',
+    green: '--c-green', amber: '--c-amber', violet: '--c-violet',
+  };
+
+  function fmtNum(v) {
+    if (v === null || v === undefined || isNaN(v)) return '–';
+    var a = Math.abs(v);
+    if (a >= 1e9) return (v / 1e9).toFixed(a >= 1e10 ? 0 : 1) + 'G';
+    if (a >= 1e6) return (v / 1e6).toFixed(a >= 1e7 ? 0 : 1) + 'M';
+    if (a >= 1e3) return (v / 1e3).toFixed(a >= 1e4 ? 0 : 1) + 'k';
+    if (a >= 100 || a === Math.round(a)) return String(Math.round(v));
+    return v.toFixed(a >= 10 ? 1 : 2);
+  }
+
+  function clockOf(t) {
+    var d = new Date(t * 1000);
+    var h = d.getHours(), m = d.getMinutes();
+    return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+  }
+
+  function withAlpha(color, a) {
+    var m = color.match(/^#([0-9a-f]{6})$/i);
+    if (!m) return color;
+    var n = parseInt(m[1], 16);
+    return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) +
+           ',' + a + ')';
+  }
+
+  function Plot(el) {
+    this.el = el;
+    this.url = el.dataset.plotUrl;
+    this.area = $('.c-plot-area', el);
+    this.legend = $('.c-plot-legend', el);
+    this.empty = $('.c-plot-empty', el);
+    this.table = $('.c-plot-table', el);
+    this.height = parseInt(el.dataset.height || '190', 10);
+    this.u = null;
+    this.data = null;
+    this.key = '';
+    var self = this;
+    this.timer = setInterval(function () {
+      if (!doc.hidden && !(paused && el.hasAttribute('data-pausable'))) {
+        self.load();
+      }
+    }, parseInt(el.dataset.plotMs || '2000', 10));
+    if (window.ResizeObserver) {
+      new ResizeObserver(function () {
+        if (self.u && self.area.clientWidth > 0) {
+          self.u.setSize({ width: self.area.clientWidth,
+                           height: self.height });
+        }
+      }).observe(this.area);
+    }
+    this.load();
+  }
+
+  Plot.prototype.load = function () {
+    var self = this;
+    getJson(withQuery(this.url)).then(function (j) {
+      self.data = j;
+      self.draw();
+    }).catch(function () { /* the status bar says why */ });
+  };
+
+  Plot.prototype.rebuild = function () {
+    if (this.u) { this.u.destroy(); this.u = null; }
+    this.key = '';
+    if (this.data) this.draw();
+  };
+
+  Plot.prototype.buildLegend = function () {
+    var j = this.data;
+    var self = this;
+    this.legend.textContent = '';
+    this.vals = [];
+    j.series.forEach(function (s) {
+      var item = doc.createElement('span');
+      var sw = doc.createElement('span');
+      sw.className = 'c-swatch';
+      sw.style.background = cssVar(SERIES_VAR[s.color] || '--c-muted');
+      item.appendChild(sw);
+      item.appendChild(doc.createTextNode(s.label));
+      var val = doc.createElement('span');
+      val.className = 'c-val';
+      item.appendChild(val);
+      self.vals.push(val);
+      self.legend.appendChild(item);
+    });
+    this.stats = doc.createElement('span');
+    this.stats.className = 'c-plot-stats';
+    this.legend.appendChild(this.stats);
+  };
+
+  Plot.prototype.summarise = function () {
+    var j = this.data;
+    var parts = [];
+    var rows = '';
+    j.series.forEach(function (s) {
+      var max = null, sum = 0, n = 0, last = null;
+      s.values.forEach(function (v) {
+        if (v === null) return;
+        if (max === null || v > max) max = v;
+        sum += v; n += 1; last = v;
+      });
+      var avg = n ? sum / n : null;
+      parts.push(s.short + ' max ' + fmtNum(max) + ' · avg ' +
+                 fmtNum(avg));
+      rows += '<tr><th scope="row">' + s.label + '</th><td>' +
+              fmtNum(last) + '</td><td>' + fmtNum(max) + '</td><td>' +
+              fmtNum(avg) + '</td></tr>';
+    });
+    this.stats.textContent = parts.join('  ·  ');
+    if (this.table) {
+      this.table.innerHTML =
+        '<caption>' + (j.caption || 'Time series') + '</caption>' +
+        '<thead><tr><th>series</th><th>now</th><th>max</th><th>avg</th>' +
+        '</tr></thead><tbody>' + rows + '</tbody>';
+    }
+  };
+
+  Plot.prototype.showValues = function (idx) {
+    var j = this.data;
+    var self = this;
+    j.series.forEach(function (s, i) {
+      var at = idx;
+      if (at === null || at === undefined) {
+        at = s.values.length - 1;
+        while (at >= 0 && s.values[at] === null) at -= 1;
+      }
+      self.vals[i].textContent = at >= 0 ? fmtNum(s.values[at]) : '–';
+    });
+  };
+
+  Plot.prototype.draw = function () {
+    var j = this.data;
+    var self = this;
+    if (typeof uPlot === 'undefined' || !j || !j.series) return;
+    var any = j.series.some(function (s) {
+      return s.values.some(function (v) { return v !== null; });
+    });
+    if (this.empty) {
+      this.empty.hidden = any;
+      if (!any && j.empty) this.empty.textContent = j.empty;
+    }
+    var cols = [j.t].concat(j.series.map(function (s) { return s.values; }));
+    var key = j.series.map(function (s) { return s.key; }).join(',');
+    if (!this.u || key !== this.key) {
+      if (this.u) this.u.destroy();
+      this.key = key;
+      this.buildLegend();
+      var dim = cssVar('--c-dim');
+      var grid = cssVar('--c-grid');
+      var font = '10px "IBM Plex Mono", monospace';
+      var axis = {
+        stroke: dim,
+        font: font,
+        grid: { stroke: grid, width: 1 },
+        ticks: { show: false },
+      };
+      this.u = new uPlot({
+        width: Math.max(this.area.clientWidth, 120),
+        height: this.height,
+        legend: { show: false },
+        cursor: { y: false, points: { size: 6 } },
+        scales: {
+          x: { time: true },
+          y: { range: function (u, min, max) {
+            return [0, max > 0 ? max * 1.1 : 1];
+          } },
+        },
+        axes: [
+          Object.assign({}, axis, {
+            size: 22,
+            grid: { show: false },
+            // The time of day only: the range control says which day.
+            values: function (u, ticks) { return ticks.map(clockOf); },
+          }),
+          Object.assign({
+            size: 42,
+            values: function (u, vals) { return vals.map(fmtNum); },
+          }, axis),
+        ],
+        series: [{}].concat(j.series.map(function (s) {
+          var c = cssVar(SERIES_VAR[s.color] || '--c-muted');
+          return {
+            label: s.label,
+            stroke: c,
+            width: 1.75,
+            fill: withAlpha(c, 0.13),
+            spanGaps: false,
+            points: { show: false },
+          };
+        })),
+        hooks: {
+          setCursor: [function (u) { self.showValues(u.cursor.idx); }],
+        },
+      }, cols, this.area);
+    } else {
+      this.u.setData(cols);
+    }
+    this.summarise();
+    this.showValues(this.u.cursor.idx);
+  };
+
+  function initPlots() {
+    $$('[data-plot-url]').forEach(function (el) { plots.push(new Plot(el)); });
+  }
+
+  // ---- keyboard -----------------------------------------------------------
+
+  var gAt = 0;
+
+  function typing(e) {
+    var t = e.target;
+    return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' ||
+                 t.tagName === 'SELECT' || t.isContentEditable);
+  }
+
+  function onKey(e) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      if (cmd.input) cmd.input.focus();
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Escape') {
+      var open = $$('.c-menu').some(function (m) { return !m.hidden; });
+      if (open) { closeMenus(); return; }
+      if (typing(e)) { e.target.blur(); return; }
+      closeInspector();
+      return;
+    }
+    if (typing(e)) return;
+    var now = Date.now();
+    if (gAt && now - gAt < 1500) {
+      gAt = 0;
+      var to = $('[data-key="' + CSS.escape(e.key.toLowerCase()) + '"]');
+      if (to) { e.preventDefault(); location.href = to.getAttribute('href'); }
+      return;
+    }
+    if (e.key === 'g') { gAt = now; return; }
+    if (e.key === '/') {
+      e.preventDefault();
+      var f = $('[data-filter]');
+      (f || cmd.input).focus();
+      return;
+    }
+    if (e.key === 'j' || e.key === 'ArrowDown') {
+      if (keyTable()) { e.preventDefault(); moveRow(1); }
+    } else if (e.key === 'k' || e.key === 'ArrowUp') {
+      if (keyTable()) { e.preventDefault(); moveRow(-1); }
+    } else if (e.key === 'Enter') {
+      var t = keyTable();
+      var row = t && selectedRow(t);
+      if (row) { e.preventDefault(); openInspector(t, row); }
+    } else if (e.key === ' ' && $('[data-pause]')) {
+      e.preventDefault();
+      setPaused(!paused);
+    }
+  }
+
+  function onClick(e) {
+    var t = e.target;
+    var toggle = t.closest('[data-menu]');
+    if (toggle) {
+      var menu = doc.getElementById(toggle.dataset.menu);
+      var show = menu.hidden;
+      closeMenus();
+      menu.hidden = !show;
+      toggle.setAttribute('aria-expanded', show ? 'true' : 'false');
+      return;
+    }
+    if (!t.closest('.c-menu') && !t.closest('.c-cmd')) closeMenus();
+    if (t.closest('[data-theme-toggle]')) {
+      setTheme(root.dataset.theme === 'light' ? 'dark' : 'light');
+      return;
+    }
+    var segBtn = t.closest('[data-seg] button');
+    if (segBtn) {
+      var q = params();
+      q.set(segBtn.closest('[data-seg]').dataset.seg, segBtn.dataset.value);
+      setParams(q);
+      return;
+    }
+    if (t.closest('[data-pause]')) { setPaused(!paused); return; }
+    var chip = t.closest('[data-add-chip]');
+    if (chip) {
+      var kv = chip.dataset.addChip.split('=');
+      addChip(kv[0], kv.slice(1).join('='));
+      return;
+    }
+    var tab = t.closest('.c-tab');
+    if (tab) {
+      showTab(tab.closest('[data-inspector]') || doc, tab.dataset.tab);
+      return;
+    }
+    if (t.closest('[data-inspector-close]')) { closeInspector(); return; }
+    var row = t.closest('tr[data-row]');
+    if (row && row.closest('[data-keys]')) selectRow(row, true);
+  }
+
+  function init() {
+    setTheme(root.dataset.theme === 'light' ? 'light' : 'dark');
+    initCmd();
+    initFilter();
+    renderChips();
+    syncControls();
+    initLive();
+    initClock();
+    initPolls();
+    initPlots();
+    doc.addEventListener('keydown', onKey);
+    doc.addEventListener('click', onClick);
+    // For the end-to-end test: the page finished wiring itself up.
+    root.dataset.consoleReady = 'true';
+  }
+
+  if (doc.readyState === 'loading') {
+    doc.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();

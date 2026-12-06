@@ -115,6 +115,23 @@ cpp-httplib (for adapter HTTP clients), GoogleTest.
 - Hot reload is on automatically in the debug preset; off in
   release.
 
+### Two layouts
+
+- `templates/layout.html.inja` is the classic shell (sidebar, cards,
+  `base.css` + `theme.css`) and the default. hd-relay, takt and the
+  reference binary use it.
+- `templates/console.html.inja` is the console: top bar, rail with
+  sub-items and live counts, per-page toolbar, status bar, dark and
+  light. Opt-in: a product sets `RenderArgs::layout = "console"`,
+  `SetDefaultLayout("console")` (so `RenderError` matches) and a
+  `SetLayoutMetaProvider` that returns `meta.console`. Its look is
+  `assets/console/console.css`, its behaviour
+  `assets/console/console.js` (header comment lists the `data-*`
+  hooks), its icons `assets/console/icons.svg`. It shares nothing with
+  `base.css`: change one layout without checking the other.
+- Both carry the session's CSRF token (`meta.csrf`): every non-GET
+  request with a session needs it (`include/einheit/ui/auth/gate.h`).
+
 ### Partial gotchas
 
 - inja raises on missing-variable access in `{% if x %}` (no

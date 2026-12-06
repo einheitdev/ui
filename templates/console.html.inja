@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+{# The console layout: a dense application shell for a product that
+   selects it (`RenderArgs::layout = "console"`, SetDefaultLayout).
+   The classic `layout` is untouched and stays the default.
+
+   What it reads, beyond what every layout gets (meta.title, user,
+   role, csrf):
+     meta.console   the shell: logos, the node, the navigation with
+                    its live counts, the status bar. Supplied once per
+                    process by SetLayoutMetaProvider, so every page,
+                    an error page included, has it.
+     meta.active    slug of the navigation entry this page is.
+     meta.section   slug of the section it belongs to.
+     meta.crumbs    breadcrumb words.
+     meta.wrap      true for a page written for the classic layout:
+                    it gets a toolbar with its title and the classic
+                    classes restyled (assets/console/console.css).
+     meta.htmx      true to load HTMX and the /events socket, which
+                    such pages' live fragments need.
+   A page of its own supplies `<div class="c-toolbar">` and
+   `<div class="c-content">`. #}
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="referrer" content="same-origin">
+  <meta name="csrf-token" content="{{ meta.csrf }}">
+  {# Before first paint, so a light-theme user sees no dark flash. #}
+  <script>
+    try {
+      var t = localStorage.getItem('einheit:theme');
+      if (t === 'light' || t === 'dark') {
+        document.documentElement.dataset.theme = t;
+      }
+    } catch (e) { /* private mode: the default theme */ }
+  </script>
+  <title>{{ meta.title }} · {{ meta.console.node.name }}</title>
+{% if meta.console.favicon != "" %}
+  <link rel="icon" href="{{ meta.console.favicon }}">
+{% endif %}
+  <link rel="stylesheet" href="/assets/uplot.min.css">
+  <link rel="stylesheet" href="/assets/console/console.css">
+  <script src="/assets/uplot.min.js" defer></script>
+{% if existsIn(meta, "htmx") and meta.htmx %}
+  <script src="/assets/htmx.min.js" defer></script>
+  <script src="/assets/htmx-ext-ws.js" defer></script>
+{% endif %}
+  <script src="/assets/console/console.js" defer></script>
+</head>
+<body class="c-app" data-live-url="{{ meta.console.live_url }}"
+{% if existsIn(meta, "htmx") and meta.htmx %}
+      hx-ext="ws" ws-connect="/events"
+{% endif %}
+      hx-headers='{"X-CSRF-Token": "{{ meta.csrf }}"}'>
+  <header class="c-top">
+    <a class="c-logo" href="/" aria-label="{{ meta.console.product }}">
+{% if meta.console.logo_dark != "" %}
+      <img class="c-logo-dark" src="{{ meta.console.logo_dark }}" alt="{{ meta.console.product }}">
+      <img class="c-logo-light" src="{{ meta.console.logo_light }}" alt="{{ meta.console.product }}">
+{% else %}
+      <span class="c-logo-text">{{ meta.console.product }}</span>
+{% endif %}
+    </a>
+    <span class="c-node" title="{{ meta.console.node.title }}" data-live-title="node">
+      <span class="c-dot" data-state="{{ meta.console.node.state }}" data-live-state="node"></span>{{ meta.console.node.name }}
+    </span>
+{% if existsIn(meta, "crumbs") %}
+    <span class="c-crumbs">{% for c in meta.crumbs %}{% if not loop.is_first %}<span class="c-sep">/</span>{% endif %}{{ c }}{% endfor %}</span>
+{% endif %}
+    <div class="c-top-right">
+      <div class="c-cmd" role="search">
+        <label class="c-cmd-box">
+          <svg class="c-ic c-ic-13" aria-hidden="true"><use href="/assets/console/icons.svg#search"/></svg>
+          <input type="text" data-cmd placeholder="Go to a page" aria-label="Go to a page"
+                 autocomplete="off" spellcheck="false" role="combobox"
+                 aria-controls="c-cmd-menu" aria-expanded="false">
+          <span class="c-kbd">Ctrl K</span>
+        </label>
+        <div class="c-menu" id="c-cmd-menu" role="listbox" hidden></div>
+      </div>
+      <div class="c-user">
+        <button type="button" class="c-avatar" data-menu="c-user-menu"
+                aria-haspopup="true" aria-expanded="false" aria-controls="c-user-menu"
+                aria-label="Account and settings">{{ meta.console.user.initials }}</button>
+        <div class="c-menu" id="c-user-menu" hidden>
+{% if meta.user != "" %}
+          <div class="c-menu-head">
+            <span>{{ meta.user }}</span>
+            <span class="c-muted">{{ meta.role }}</span>
+          </div>
+{% endif %}
+          <button type="button" class="c-menu-item" data-theme-toggle>
+            <svg class="c-ic" aria-hidden="true" data-theme-icon><use href="/assets/console/icons.svg#sun"/></svg>
+            <span data-theme-label>Light theme</span>
+          </button>
+{% if meta.user != "" %}
+          <form method="post" action="/logout">
+            <input type="hidden" name="csrf" value="{{ meta.csrf }}">
+            <button type="submit" class="c-menu-item">
+              <svg class="c-ic" aria-hidden="true"><use href="/assets/console/icons.svg#logout"/></svg>
+              <span>Log out</span>
+            </button>
+          </form>
+{% endif %}
+        </div>
+      </div>
+    </div>
+  </header>
+  <div class="c-pending" role="status" data-live-show="pending"{% if not meta.console.pending.on %} hidden{% endif %}>
+    <span class="c-pill" data-state="warn">UNCONFIRMED</span>
+    <span data-live="pending">{{ meta.console.pending.text }}</span>
+  </div>
+  <div class="c-body">
+    <nav class="c-rail" aria-label="Sections">
+{% for s in meta.console.sections %}
+      <a class="c-rail-item" href="{{ s.href }}" data-nav="{{ s.label }}" data-key="{{ s.key }}" title="{{ s.label }} (g {{ s.key }})"{% if s.slug == meta.active %} aria-current="page"{% else if existsIn(meta, "section") and s.slug == meta.section %} aria-current="true"{% endif %}>
+        <svg class="c-ic c-ic-15" aria-hidden="true"><use href="/assets/console/icons.svg#{{ s.icon }}"/></svg><span>{{ s.label }}</span>
+      </a>
+{% for i in s.items %}
+      <a class="c-rail-sub" href="{{ i.href }}" data-nav="{{ s.label }} › {{ i.label }}"{% if i.slug == meta.active %} aria-current="page"{% endif %}>
+        <span>{{ i.label }}</span><span class="c-count" data-live="{{ i.live }}">{{ i.count }}</span>
+      </a>
+{% endfor %}
+{% endfor %}
+    </nav>
+    <main class="c-main">
+{% if existsIn(meta, "wrap") and meta.wrap %}
+      <div class="c-toolbar"><span class="c-title">{{ meta.title }}</span></div>
+      <div class="c-content c-legacy">
+        <!--EINHEIT_BODY-->
+      </div>
+{% else %}
+      <!--EINHEIT_BODY-->
+{% endif %}
+    </main>
+  </div>
+  <footer class="c-status">
+{% for i in meta.console.status.left %}
+    <span class="c-status-item{% if i.optional %} c-optional{% endif %}" data-state="{{ i.state }}" data-live-state="{{ i.key }}">{% if i.dot %}<span class="c-dot" data-state="{{ i.state }}" data-live-state="{{ i.key }}"></span>{% endif %}<span data-live="{{ i.key }}">{{ i.text }}</span></span>
+{% endfor %}
+    <span class="c-status-right">
+{% for i in meta.console.status.right %}
+      <span class="c-status-item{% if i.optional %} c-optional{% endif %}" data-live="{{ i.key }}">{{ i.text }}</span>
+{% endfor %}
+      <span class="c-status-item" data-clock></span>
+    </span>
+  </footer>
+</body>
+</html>

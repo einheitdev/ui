@@ -181,6 +181,60 @@ TEST(Render, PageBackfillsMetaSoLayoutDoesNotErrorOnMissingKeys) {
   EXPECT_NE(resp->body.find("INNER"), std::string::npos);
 }
 
+TEST(Render, TheLayoutMetaProviderFillsWhatTheRouteDidNotSet) {
+  TmpDir d;
+  d.WriteFile("inner.html.inja", "INNER");
+  d.WriteFile("shell.html.inja",
+              "S={{ meta.shell_extra.node }};T={{ meta.title }};"
+              "C={{ meta.csrf }};<!--EINHEIT_BODY-->");
+  auto eng = MakeEngine(d);
+  int asked = 0;
+  SetLayoutMetaProvider([&asked] {
+    ++asked;
+    return nlohmann::json{{"shell_extra", {{"node", "box-1"}}},
+                          {"title", "from the provider"}};
+  });
+  RenderArgs args;
+  args.fragment = "inner";
+  args.layout = "shell";
+  args.meta = {{"title", "from the route"}};
+  auto page = Render(eng, ResponseFormat::Page, args);
+  ASSERT_TRUE(page.has_value()) << page.error().message;
+  EXPECT_NE(page->body.find("S=box-1"), std::string::npos);
+  // What the route said wins over what the provider offers.
+  EXPECT_NE(page->body.find("T=from the route"), std::string::npos);
+  // No session on this thread: the token is empty, not missing.
+  EXPECT_NE(page->body.find("C=;"), std::string::npos);
+  EXPECT_EQ(asked, 1);
+  // A fragment and a JSON reply have no layout, so nobody is asked.
+  ASSERT_TRUE(Render(eng, ResponseFormat::Fragment, args).has_value());
+  ASSERT_TRUE(Render(eng, ResponseFormat::Json, args).has_value());
+  EXPECT_EQ(asked, 1);
+
+  SetLayoutMetaProvider({});
+  auto bare = Render(eng, ResponseFormat::Page, args);
+  // Without the provider the layout's own variable is missing, and
+  // that is an error the caller sees, not an empty shell.
+  EXPECT_FALSE(bare.has_value());
+}
+
+TEST(RenderError, IsWrappedInTheDefaultLayoutAProductSelected) {
+  TmpDir d;
+  d.WriteFile("partials/error.html.inja", "E={{ code }}:{{ message }}");
+  d.WriteFile("layout.html.inja", "CLASSIC[<!--EINHEIT_BODY-->]");
+  d.WriteFile("console.html.inja", "CONSOLE[<!--EINHEIT_BODY-->]");
+  auto eng = MakeEngine(d);
+  auto req = MakeReq({});
+  EXPECT_EQ(DefaultLayoutName(), "layout");
+  auto classic = RenderError(eng, req, 404, "not_found", "no such page");
+  EXPECT_EQ(classic.code, 404);
+  EXPECT_EQ(classic.body, "CLASSIC[E=not_found:no such page]");
+  SetDefaultLayout("console");
+  auto console = RenderError(eng, req, 404, "not_found", "no such page");
+  EXPECT_EQ(console.body, "CONSOLE[E=not_found:no such page]");
+  SetDefaultLayout("layout");
+}
+
 TEST(Render, MissingFragmentSurfacesTemplateError) {
   TmpDir d;
   auto eng = MakeEngine(d);

@@ -20,6 +20,118 @@ auto MakeFrameworkEngine() -> TemplateEngine {
   return TemplateEngine(std::move(cfg));
 }
 
+// -- The console layout ------------------------------------------------
+
+// What a product's layout-meta provider hands the console layout.
+auto ConsoleMeta() -> nlohmann::json {
+  return {
+      {"product", "prod"},
+      {"logo_dark", ""},
+      {"logo_light", ""},
+      {"favicon", ""},
+      {"live_url", "/shell/live"},
+      {"node", {{"name", "box-1"}, {"state", "good"}, {"title", "ok"}}},
+      {"user", {{"initials", "AB"}}},
+      {"pending", {{"on", false}, {"text", ""}}},
+      {"sections",
+       {{{"label", "Overview"}, {"slug", "overview"}, {"href", "/"},
+         {"icon", "overview"}, {"key", "o"},
+         {"items", nlohmann::json::array()}},
+        {{"label", "Traffic"}, {"slug", "traffic"}, {"href", "/t"},
+         {"icon", "traffic"}, {"key", "t"},
+         {"items",
+          {{{"label", "Drops"}, {"slug", "traffic.drops"},
+            {"href", "/t/drops"}, {"live", "n_drops"},
+            {"count", "3/s"}}}}}}},
+      {"status",
+       {{"left",
+         {{{"key", "fd"}, {"text", "connected"}, {"state", "good"},
+           {"dot", true}, {"optional", false}}}},
+        {"right",
+         {{{"key", "history"}, {"text", "1h in memory"},
+           {"optional", true}}}}}},
+  };
+}
+
+TEST(ConsoleLayout, RendersTheShellWithItsNavigationAndStatusBar) {
+  auto eng = MakeFrameworkEngine();
+  const nlohmann::json ctx = {
+      {"meta",
+       {{"title", "Drops"},
+        {"active", "traffic.drops"},
+        {"section", "traffic"},
+        {"crumbs", {"box", "traffic", "drops"}},
+        {"user", "ab"},
+        {"role", "viewer"},
+        {"csrf", "tok"},
+        {"console", ConsoleMeta()}}},
+      {"data", nlohmann::json::object()}};
+  auto out = eng.Render("console", ctx);
+  ASSERT_TRUE(out.has_value()) << out.error().message;
+  for (const char *want :
+       {"<title>Drops \u00b7 box-1</title>", "class=\"c-logo-text\">prod<",
+        "data-live-url=\"/shell/live\"", "data-nav=\"Overview\"",
+        "data-nav=\"Traffic \u203a Drops\"", "data-live=\"n_drops\">3/s<",
+        "data-key=\"t\"", "<!--EINHEIT_BODY-->", "data-live=\"fd\">connected<",
+        "/assets/console/console.css", "/assets/console/console.js",
+        "name=\"csrf\" value=\"tok\"", "data-theme-toggle", "data-clock",
+        "data-live-show=\"pending\" hidden", ">AB<"}) {
+    EXPECT_NE(out->find(want), std::string::npos) << want;
+  }
+  // The sub-item is the current page, its section the current section.
+  EXPECT_NE(out->find("href=\"/t/drops\" data-nav=\"Traffic \u203a Drops\" "
+                      "aria-current=\"page\""),
+            std::string::npos);
+  EXPECT_NE(out->find("title=\"Traffic (g t)\" aria-current=\"true\""),
+            std::string::npos);
+  // No HTMX and no socket unless a page asks for them.
+  EXPECT_EQ(out->find("htmx"), std::string::npos);
+  // No link to an icon nothing serves.
+  EXPECT_EQ(out->find("rel=\"icon\""), std::string::npos);
+}
+
+TEST(ConsoleLayout, WrapsAClassicPageAndNeedsNeitherSectionNorCrumbs) {
+  auto eng = MakeFrameworkEngine();
+  // What RenderError's page has: a title and little else.
+  const nlohmann::json ctx = {
+      {"meta",
+       {{"title", "error"},
+        {"active", ""},
+        {"user", ""},
+        {"role", ""},
+        {"csrf", ""},
+        {"wrap", true},
+        {"htmx", true},
+        {"console", ConsoleMeta()}}},
+      {"data", nlohmann::json::object()}};
+  auto out = eng.Render("console", ctx);
+  ASSERT_TRUE(out.has_value()) << out.error().message;
+  EXPECT_NE(out->find("<span class=\"c-title\">error</span>"),
+            std::string::npos);
+  EXPECT_NE(out->find("c-content c-legacy"), std::string::npos);
+  EXPECT_NE(out->find("ws-connect=\"/events\""), std::string::npos);
+  EXPECT_NE(out->find("/assets/htmx.min.js"), std::string::npos);
+  // Nobody is logged in: no logout form to post.
+  EXPECT_EQ(out->find("action=\"/logout\""), std::string::npos);
+}
+
+TEST(ClassicLayout, CarriesTheCsrfTokenForHtmxAndForLogout) {
+  auto eng = MakeFrameworkEngine();
+  const nlohmann::json ctx = {
+      {"meta",
+       {{"title", "t"}, {"brand", "b"}, {"active", ""},
+        {"nav", nlohmann::json::array()}, {"shell", ""}, {"editor", ""},
+        {"settings", ""}, {"user", "ab"}, {"role", "admin"},
+        {"csrf", "tok42"}}},
+      {"data", nlohmann::json::object()}};
+  auto out = eng.Render("layout", ctx);
+  ASSERT_TRUE(out.has_value()) << out.error().message;
+  EXPECT_NE(out->find("name=\"csrf-token\" content=\"tok42\""),
+            std::string::npos);
+  EXPECT_NE(out->find("X-CSRF-Token"), std::string::npos);
+  EXPECT_NE(out->find("name=\"csrf\" value=\"tok42\""), std::string::npos);
+}
+
 }  // namespace
 
 TEST(PartialsCard, RendersTitleAndBody) {
