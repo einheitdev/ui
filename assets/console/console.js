@@ -19,6 +19,13 @@
 //                            inspector ([data-inspector]), Esc closes.
 //   [data-nav]               a navigation target the command field
 //                            finds; [data-key] makes it `g <key>`.
+//   [data-post]              a button (or a form) that POSTs JSON to
+//                            that URL with the session's CSRF token:
+//                            the form's named fields, plus data-body.
+//                            The reply {ok, next, error} reloads the
+//                            page, goes to `next`, or shows `error`
+//                            in the nearest [data-error].
+//                            [data-confirm] asks first.
 (function () {
   'use strict';
 
@@ -399,6 +406,8 @@
     row.setAttribute('aria-selected', 'true');
     t.dataset.selected = row.dataset.row;
     row.scrollIntoView({ block: 'nearest' });
+    // For a page with something of its own to do with a selection.
+    row.dispatchEvent(new CustomEvent('console:row', { bubbles: true }));
     if (open) openInspector(t, row);
   }
 
@@ -695,6 +704,87 @@
     $$('[data-plot-url]').forEach(function (el) { plots.push(new Plot(el)); });
   }
 
+  // ---- actions: POSTs that change something -----------------------------
+
+  function csrfToken() {
+    var m = doc.querySelector('meta[name="csrf-token"]');
+    return m ? m.getAttribute('content') : '';
+  }
+
+  function postJson(url, body) {
+    return fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'X-CSRF-Token': csrfToken(),
+      },
+      credentials: 'same-origin',
+      body: JSON.stringify(body || {}),
+    }).then(function (r) {
+      if (r.status === 401) { location.href = '/login'; }
+      return r.text().then(function (t) {
+        var j;
+        try { j = JSON.parse(t); } catch (e) {
+          j = { ok: r.ok, error: r.ok ? '' : (t.trim() || 'HTTP ' + r.status) };
+        }
+        return j;
+      });
+    });
+  }
+
+  function formValues(form) {
+    var out = {};
+    if (!form) return out;
+    $$('[name]', form).forEach(function (el) {
+      if ((el.type === 'checkbox' || el.type === 'radio') && !el.checked) {
+        return;
+      }
+      out[el.name] = el.value;
+    });
+    return out;
+  }
+
+  function runPost(el) {
+    if (el.dataset.confirm && !window.confirm(el.dataset.confirm)) return;
+    var form = el.tagName === 'FORM' ? el : el.closest('form');
+    var body = formValues(form);
+    if (el.dataset.body) {
+      try { Object.assign(body, JSON.parse(el.dataset.body)); } catch (e) {
+        /* a body that is not JSON adds nothing */
+      }
+    }
+    var scope = el.closest('[data-post-scope]') || form || doc;
+    var errorBox = $('[data-error]', scope) || $('[data-error]');
+    if (errorBox) errorBox.hidden = true;
+    el.disabled = true;
+    postJson(el.dataset.post, body).then(function (j) {
+      el.disabled = false;
+      if (j.ok) {
+        doc.dispatchEvent(new CustomEvent('console:posted', {
+          detail: { el: el, reply: j },
+        }));
+        if (el.hasAttribute('data-stay')) return;
+        if (j.next) { location.href = j.next; } else { location.reload(); }
+        return;
+      }
+      var text = j.error || 'It did not work, and the box did not say why.';
+      if (errorBox) {
+        errorBox.textContent = text;
+        errorBox.hidden = false;
+        errorBox.scrollIntoView({ block: 'nearest' });
+      } else {
+        window.alert(text);
+      }
+    }).catch(function () {
+      el.disabled = false;
+      if (errorBox) {
+        errorBox.textContent = 'The dashboard did not answer.';
+        errorBox.hidden = false;
+      }
+    });
+  }
+
   // ---- keyboard -----------------------------------------------------------
 
   var gAt = 0;
@@ -760,6 +850,12 @@
       return;
     }
     if (!t.closest('.c-menu') && !t.closest('.c-cmd')) closeMenus();
+    var poster = t.closest('button[data-post]');
+    if (poster) {
+      e.preventDefault();
+      runPost(poster);
+      return;
+    }
     if (t.closest('[data-theme-toggle]')) {
       setTheme(root.dataset.theme === 'light' ? 'dark' : 'light');
       return;
@@ -800,6 +896,14 @@
     initPlots();
     doc.addEventListener('keydown', onKey);
     doc.addEventListener('click', onClick);
+    doc.addEventListener('submit', function (e) {
+      if (e.target.matches('form[data-post]')) {
+        e.preventDefault();
+        runPost(e.target);
+      }
+    });
+    // For a page's own script: the same POST, and the theme's colours.
+    window.Console = { postJson: postJson, cssVar: cssVar };
     // For the end-to-end test: the page finished wiring itself up.
     root.dataset.consoleReady = 'true';
   }

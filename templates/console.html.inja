@@ -18,6 +18,8 @@
                     classes restyled (assets/console/console.css).
      meta.htmx      true to load HTMX and the /events socket, which
                     such pages' live fragments need.
+     meta.scripts   further scripts this page needs, loaded after
+                    console.js (an editor, a page's own behaviour).
    A page of its own supplies `<div class="c-toolbar">` and
    `<div class="c-content">`. #}
 <head>
@@ -47,6 +49,11 @@
   <script src="/assets/htmx-ext-ws.js" defer></script>
 {% endif %}
   <script src="/assets/console/console.js" defer></script>
+{% if existsIn(meta, "scripts") %}
+{% for src in meta.scripts %}
+  <script src="{{ src }}" defer></script>
+{% endfor %}
+{% endif %}
 </head>
 <body class="c-app" data-live-url="{{ meta.console.live_url }}"
 {% if existsIn(meta, "htmx") and meta.htmx %}
@@ -109,7 +116,19 @@
   </header>
   <div class="c-pending" role="status" data-live-show="pending"{% if not meta.console.pending.on %} hidden{% endif %}>
     <span class="c-pill" data-state="warn">UNCONFIRMED</span>
-    <span data-live="pending">{{ meta.console.pending.text }}</span>
+    <span class="c-pending-text" data-live="pending">{{ meta.console.pending.text }}</span>
+{% if existsIn(meta.console.pending, "href") and meta.console.pending.href != "" %}
+    <a class="c-pending-link" href="{{ meta.console.pending.href }}">details</a>
+{% endif %}
+{# What the caller may do about it, each a POST the product serves.
+   `data-post` (console.js) sends it with the CSRF token. #}
+{% if existsIn(meta.console.pending, "actions") %}
+    <span class="c-pending-actions">
+{% for a in meta.console.pending.actions %}
+      <button type="button" class="c-btn{% if a.solid %} c-btn-solid c-btn-amber{% endif %}" data-post="{{ a.post }}" data-body="{{ a.body }}"{% if a.confirm != "" %} data-confirm="{{ a.confirm }}"{% endif %}>{{ a.label }}</button>
+{% endfor %}
+    </span>
+{% endif %}
   </div>
   <div class="c-body">
     <nav class="c-rail" aria-label="Sections">

@@ -141,6 +141,8 @@ body.c-app {
 .c-app a { color: var(--c-text); text-decoration: none; }
 .c-app a:hover { color: var(--c-text); text-decoration: underline; }
 .c-app button, .c-app input { font: inherit; color: inherit; }
+/* `hidden` means hidden, whatever display a class gives the element. */
+.c-app [hidden], .c-auth [hidden] { display: none !important; }
 /* Scrollbars in the theme's own colours, not the platform's. */
 .c-app * {
   scrollbar-width: thin;
@@ -347,6 +349,32 @@ body.c-app {
 }
 .c-pending[hidden] { display: none; }
 .c-pending b { font-family: var(--c-mono); }
+.c-pending-text { min-width: 0; }
+.c-app a.c-pending-link { text-decoration: underline; }
+.c-pending-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+.c-btn-amber {
+  background: var(--c-amber);
+  border-color: var(--c-amber);
+  color: var(--c-bg);
+}
+.c-btn-amber:hover { background: var(--c-amber); }
+.c-btn-danger { color: var(--c-red-text); }
+.c-btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+.c-form-error {
+  padding: 7px 10px;
+  border: 1px solid color-mix(in srgb, var(--c-red) 40%, transparent);
+  border-radius: var(--c-rs);
+  background: color-mix(in srgb, var(--c-red) 10%, transparent);
+  color: var(--c-red-text);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.c-form-error[hidden] { display: none; }
 
 /* ---- body: rail and main ---------------------------------------- */
 
@@ -525,6 +553,11 @@ body.c-app {
   color: var(--c-solid-fg);
 }
 .c-btn-solid:hover { background: var(--c-solid-bg); opacity: 0.9; }
+/* Over `.c-app a` and `.c-app button`, which set the text colour of
+ * every link and button and would leave these light on light. */
+.c-app .c-btn-solid, .c-app a.c-btn-solid { color: var(--c-solid-fg); }
+.c-app .c-btn-amber, .c-app a.c-btn-amber { color: var(--c-bg); }
+.c-app a.c-btn:hover { text-decoration: none; }
 .c-btn[aria-pressed="true"] { background: var(--c-panel2); }
 .c-btn-icon { padding: 5px 6px; }
 
@@ -1369,6 +1402,10 @@ body.c-auth::before {
   .c-content .c-row > .c-panel:has(.c-stack) { height: 72vh; }
   .c-content .c-row > .c-panel[data-inspector] { max-height: none; }
 }
+@media (max-width: 900px) {
+  .c-pending { flex-wrap: wrap; }
+  .c-pending-actions { margin-left: 0; }
+}
 @container page (max-width: 560px) {
   .c-cells { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .c-scroll > .c-table { min-width: 620px; }
@@ -1438,3 +1475,195 @@ body.c-auth::before {
 .c-kvs-wide .c-kv dt { flex-basis: 120px; }
 [data-stale="true"] { opacity: 0.6; }
 
+
+/* ---- changing things: steps, a diff, a form, an editor ----------------- */
+
+.c-seg a {
+  padding: 3px 10px;
+  border-radius: 4px;
+  font-family: var(--c-mono);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.c-app .c-seg a { color: var(--c-muted); }
+.c-app .c-seg a:hover { text-decoration: none; color: var(--c-text); }
+.c-app .c-seg a[aria-current="page"] {
+  background: var(--c-solid-bg);
+  color: var(--c-solid-fg);
+}
+.c-seg a .c-count { opacity: 0.7; padding-left: 5px; font-size: 10.5px; }
+
+.c-steps { display: flex; gap: 8px; flex: none; flex-wrap: wrap; }
+.c-step {
+  flex: 1 1 150px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--c-panel);
+  border: 1px solid var(--c-border);
+  border-radius: var(--c-r);
+  --c-step: var(--c-dim);
+}
+.c-step[data-state="done"] { --c-step: var(--c-green); }
+.c-step[data-state="wait"] {
+  --c-step: var(--c-amber);
+  border-color: var(--c-pending-border);
+}
+.c-step[data-state="fail"] { --c-step: var(--c-red-text); }
+.c-step-mark {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--c-step);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--c-step) 13%, transparent);
+  color: var(--c-step);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.c-step-mark .c-ic { width: 11px; height: 11px; }
+.c-step-text { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.c-step-title { font-size: 13px; font-weight: 600; white-space: nowrap; }
+.c-step-note {
+  font-family: var(--c-mono);
+  font-size: 11px;
+  color: var(--c-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.c-diff {
+  padding: 8px 0;
+  font-family: var(--c-mono);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.c-diff-row { display: flex; gap: 10px; padding: 0 12px; }
+.c-diff-row[data-kind="add"] {
+  background: color-mix(in srgb, var(--c-green) 13%, transparent);
+  box-shadow: inset 3px 0 0 var(--c-green);
+}
+.c-diff-row[data-kind="del"] {
+  background: color-mix(in srgb, var(--c-red) 13%, transparent);
+  box-shadow: inset 3px 0 0 var(--c-red);
+}
+.c-diff-row[data-kind="gap"] { color: var(--c-dim); }
+.c-diff-no {
+  flex: none;
+  width: 30px;
+  text-align: right;
+  color: var(--c-dim);
+  user-select: none;
+}
+.c-diff-sign { flex: none; width: 8px; color: var(--c-muted); }
+.c-diff-text { white-space: pre; min-width: 0; }
+
+.c-form { padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+.c-fields { display: flex; flex-wrap: wrap; gap: 10px; }
+.c-fields[hidden] { display: none; }
+.c-fld {
+  flex: 1 1 40%;
+  min-width: 120px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.c-fld[hidden] { display: none; }
+.c-fld-wide { flex-basis: 100%; }
+.c-fld > span { font-size: 11px; color: var(--c-muted); }
+.c-fld input, .c-fld select, .c-select {
+  width: 100%;
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--c-rs);
+  background: var(--c-bg);
+  color: var(--c-text);
+  font-family: var(--c-mono);
+  font-size: 12px;
+}
+.c-fld input:focus, .c-fld select:focus, .c-select:focus {
+  outline: 0;
+  border-color: var(--c-blue);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--c-blue) 28%, transparent);
+}
+.c-select { width: auto; }
+.c-form-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.c-form-actions [hidden] { display: none; }
+.c-form-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--c-muted);
+}
+.c-pre {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--c-r);
+  background: var(--c-bg);
+  font-family: var(--c-mono);
+  font-size: 12px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-height: 36px;
+}
+.c-hint { font-size: 12px; color: var(--c-muted); line-height: 1.5; }
+.c-hint[hidden] { display: none; }
+.c-hint[data-state="bad"] { color: var(--c-red-text); }
+.c-table td code { font-family: var(--c-mono); }
+.c-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+
+.c-editor {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.c-editor .cm-editor { flex: 1 1 0; min-height: 0; height: 100%; }
+.c-editor .cm-scroller {
+  font-family: var(--c-mono);
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+.c-list { margin: 0; padding: 0; list-style: none; }
+.c-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 26px;
+  padding: 3px 12px;
+  border-bottom: 1px solid var(--c-row);
+  font-family: var(--c-mono);
+  font-size: 12px;
+}
+.c-list li[data-go] { cursor: pointer; }
+.c-list li[data-go]:hover { background: var(--c-hover); }
+.c-list .c-sub { color: var(--c-dim); margin-left: auto; white-space: nowrap; }
+.c-list li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+@container page (max-width: 860px) {
+  .c-content .c-col { flex: none; }
+}
+.c-banner-box {
+  flex: none;
+  border: 1px solid var(--c-border);
+  border-radius: var(--c-r);
+  background: var(--c-panel);
+  color: var(--c-text2);
+}
+.c-banner-box[data-state="warn"] {
+  border-color: var(--c-pending-border);
+  background: var(--c-pending-bg);
+  color: var(--c-text);
+}
+.c-grow-col { flex: 1 1 0; min-height: 0; }
+.c-grow-col > .c-row-fill { min-height: 0; }
+.c-col > .c-panel { flex: 1 1 auto; }
+.c-file-tabs { border: 0; min-width: 0; overflow: hidden; }
+.c-file-tabs .c-tab { padding: 8px 10px; white-space: nowrap; }

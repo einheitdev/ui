@@ -115,6 +115,44 @@ TEST(ConsoleLayout, WrapsAClassicPageAndNeedsNeitherSectionNorCrumbs) {
   EXPECT_EQ(out->find("action=\"/logout\""), std::string::npos);
 }
 
+TEST(ConsoleLayout, APendingChangeOffersItsActionsAndAPageItsScripts) {
+  auto eng = MakeFrameworkEngine();
+  auto console = ConsoleMeta();
+  console["pending"] = {
+      {"on", true},
+      {"text", "ada's change reverts in 4:12"},
+      {"href", "/changes/7"},
+      {"actions",
+       {{{"label", "Confirm"}, {"post", "/confirm"}, {"body", "{}"},
+         {"solid", true}, {"confirm", ""}},
+        {{"label", "Revert now"}, {"post", "/revert"},
+         {"body", R"({"why": "x"})"}, {"solid", false},
+         {"confirm", "Put it back?"}}}}};
+  const nlohmann::json ctx = {
+      {"meta",
+       {{"title", "t"}, {"active", ""}, {"user", "ab"}, {"role", "admin"},
+        {"csrf", "tok"}, {"console", console},
+        {"scripts", {"/brand/page.js"}}}},
+      {"data", nlohmann::json::object()}};
+  auto out = eng.Render("console", ctx);
+  ASSERT_TRUE(out.has_value()) << out.error().message;
+  for (const char *want :
+       {"change reverts in 4:12", "href=\"/changes/7\"",
+        "data-post=\"/confirm\"", "c-btn-solid c-btn-amber",
+        "data-post=\"/revert\"", "data-confirm=\"Put it back?\"",
+        // A body is JSON in an attribute: escaped there, decoded by
+        // the browser, parsed by console.js.
+        "data-body=\"{&quot;why&quot;: &quot;x&quot;}\"",
+        "<script src=\"/brand/page.js\" defer></script>"}) {
+    EXPECT_NE(out->find(want), std::string::npos) << want;
+  }
+  EXPECT_EQ(out->find("data-live-show=\"pending\" hidden"),
+            std::string::npos);
+  // The page's script comes after the layout's own.
+  EXPECT_LT(out->find("/assets/console/console.js"),
+            out->find("/brand/page.js"));
+}
+
 TEST(ClassicLayout, CarriesTheCsrfTokenForHtmxAndForLogout) {
   auto eng = MakeFrameworkEngine();
   const nlohmann::json ctx = {
