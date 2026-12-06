@@ -17,6 +17,24 @@
 ///     every other path, including WebSocket upgrades, only with a
 ///     live session cookie.
 ///
+/// **Every state-changing request carries a CSRF token.** A request
+/// with a session whose method is not GET or HEAD is refused with 403
+/// unless it carries the session's token, in the `X-CSRF-Token` header
+/// or in a `csrf` form field. The token is `CurrentCsrfToken()`; the
+/// layouts put it in `meta.csrf`, in a `<meta name="csrf-token">` and
+/// in `hx-headers`, so every HTMX request sends it and a plain form
+/// needs only `<input type="hidden" name="csrf" value="{{ meta.csrf }}">`.
+/// A route added later is covered without anyone thinking about it.
+/// The login form, which has no session yet, is covered by a token in
+/// a cookie of its own that the form must repeat (`LoginCsrfCookie`).
+///
+/// **A path no route has is not an oracle.** Crow answers one before
+/// any middleware runs, so an anonymous caller could tell which paths
+/// exist. `InstallNotFound` (auth/routes.h), called after every other
+/// route is mounted, registers a last rule that matches any path: the
+/// gate then sees those requests too, and 404 is something only a
+/// logged-in caller is told.
+///
 /// WebSocket upgrades need extra care. Crow runs the middleware for
 /// an upgrade but then hands the socket to the WebSocket rule whether
 /// or not the middleware answered, so the gate cannot refuse one by
@@ -73,6 +91,9 @@ struct GateState {
   const render::TemplateEngine *templates = nullptr;
   /// Presentation.
   GateConfig cfg;
+  /// Keys the per-session CSRF tokens. Random per process, so a token
+  /// dies with the sessions it belonged to.
+  std::string csrf_key;
 };
 
 /// Crow middleware. Every request passes `before_handle`.
@@ -107,6 +128,37 @@ struct AuthGate {
 /// app. Meaningful only on the thread running the route handler.
 /// @returns The principal, or nullopt.
 auto CurrentPrincipal() -> std::optional<Principal>;
+
+/// The CSRF token of the session this thread's request carried, or
+/// empty without one. What a template puts in a form's `csrf` field.
+/// Meaningful only on the thread running the route handler.
+/// @returns The token.
+auto CurrentCsrfToken() -> std::string;
+
+/// The CSRF token that belongs to a session.
+/// @param state The gate's state.
+/// @param session_token The session cookie's value.
+/// @returns Hex digest keyed by the gate's `csrf_key`.
+auto CsrfTokenFor(const GateState &state, std::string_view session_token)
+    -> std::string;
+
+/// Compare two tokens in constant time. Empty never matches.
+/// @param a One token.
+/// @param b The other.
+/// @returns true when both are non-empty and equal.
+auto TokensEqual(std::string_view a, std::string_view b) -> bool;
+
+/// The name of the cookie that carries the login form's CSRF token.
+/// @param cfg Gate configuration.
+/// @returns `<cookie_name>_csrf`.
+auto LoginCsrfCookieName(const GateConfig &cfg) -> std::string;
+
+/// The Set-Cookie value for the login form's CSRF token.
+/// @param cfg Gate configuration.
+/// @param token The token the form repeats.
+/// @returns Header value.
+auto LoginCsrfCookie(const GateConfig &cfg, std::string_view token)
+    -> std::string;
 
 /// Value of cookie `name` in the request's Cookie header.
 /// @param cookie_header The raw header.

@@ -192,6 +192,7 @@
 {% if meta.user != "" %}
     <form method="post" action="/logout" hx-boost="false"
           class="sidebar-logout">
+      <input type="hidden" name="csrf" value="{{ meta.csrf }}">
       <button type="submit" class="sidebar-item"
               title="Log out {{ meta.user }} ({{ meta.role }})">
         <svg class="icon" width="20" height="20" aria-hidden="true">

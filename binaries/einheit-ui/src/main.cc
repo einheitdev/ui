@@ -528,6 +528,10 @@ auto main(int argc, char **argv) -> int {
     }
   });
 
+  // Last, after every route: a path nothing serves passes the gate
+  // like any other, so only a logged-in caller is told it is a 404.
+  if (authn) einheit::ui::auth::InstallNotFound(crow_app, &engine);
+
   const auto run_result = einheit::ui::Run(crow_app, scfg);
   supervisor_stop.store(true);
   supervisor.join();

@@ -12,6 +12,7 @@
 #include <utility>
 
 #include <nlohmann/json.hpp>
+#include <sodium.h>
 #include <spdlog/spdlog.h>
 
 #include "einheit/ui/auth/form.h"
@@ -29,6 +30,28 @@ namespace {
 constexpr const char *kDeniedUpgradePath = "/\x7f" "einheit-upgrade-denied";
 
 thread_local std::optional<Principal> tl_principal;
+thread_local std::string tl_csrf;
+
+constexpr const char *kCsrfHeader = "X-CSRF-Token";
+constexpr const char *kCsrfField = "csrf";
+
+auto RandomHex(std::size_t bytes) -> std::string {
+  std::string raw(bytes, '\0');
+  randombytes_buf(raw.data(), raw.size());
+  std::string hex(bytes * 2 + 1, '\0');
+  sodium_bin2hex(hex.data(), hex.size(),
+                 reinterpret_cast<const unsigned char *>(raw.data()),
+                 raw.size());
+  hex.resize(bytes * 2);
+  return hex;
+}
+
+auto IsHexToken(std::string_view s) -> bool {
+  if (s.size() != 64) return false;
+  return std::all_of(s.begin(), s.end(), [](unsigned char c) {
+    return std::isxdigit(c) != 0;
+  });
+}
 
 auto Lower(std::string_view s) -> std::string {
   std::string out(s);
@@ -109,16 +132,27 @@ auto SetupPage(GateState &st, const crow::request &req) -> crow::response {
                   503, text);
 }
 
-auto LoginPage(const GateState &st, int status, std::string_view error,
-               std::string_view next, std::string_view user)
-    -> crow::response {
-  return AuthPage(st, "auth/login",
-                  {{"error", std::string(error)},
-                   {"next", std::string(next)},
-                   {"user", std::string(user)}},
-                  status,
-                  error.empty() ? std::string("Log in at /login\n")
-                                : std::string(error) + "\n");
+// The login page. It carries a CSRF token of its own: the same value
+// in a cookie and in the form, which a page on another site can
+// neither read nor set. The caller's cookie is kept when it has one,
+// so a second tab does not invalidate the first tab's form.
+auto LoginPage(const GateState &st, const crow::request &req, int status,
+               std::string_view error, std::string_view next,
+               std::string_view user) -> crow::response {
+  auto token = CookieValue(req.get_header_value("Cookie"),
+                           LoginCsrfCookieName(st.cfg));
+  const bool fresh = !IsHexToken(token);
+  if (fresh) token = RandomHex(32);
+  auto r = AuthPage(st, "auth/login",
+                    {{"error", std::string(error)},
+                     {"next", std::string(next)},
+                     {"user", std::string(user)},
+                     {"csrf", token}},
+                    status,
+                    error.empty() ? std::string("Log in at /login\n")
+                                  : std::string(error) + "\n");
+  if (fresh) r.add_header("Set-Cookie", LoginCsrfCookie(st.cfg, token));
+  return r;
 }
 
 auto Redirect(std::string_view to) -> crow::response {
@@ -174,13 +208,47 @@ auto PrincipalFor(GateState &st, const crow::request &req)
   return st.auth->Authenticate(token);
 }
 
+// The CSRF token a request sent: the header HTMX and fetch() set, or
+// the field a plain form carries.
+auto SentCsrfToken(const crow::request &req) -> std::string {
+  auto header = req.get_header_value(kCsrfHeader);
+  if (!header.empty()) return header;
+  auto form = ParseFormBody(req.get_header_value("Content-Type"), req.body);
+  if (!form) return {};
+  const auto it = form->find(kCsrfField);
+  return it == form->end() ? std::string() : it->second;
+}
+
 auto HandleLoginPost(GateState &st, const crow::request &req)
     -> crow::response {
-  auto form = ParseForm(req.body);
+  auto parsed =
+      ParseFormBody(req.get_header_value("Content-Type"), req.body);
+  if (!parsed) {
+    // Said plainly, instead of reading no fields out of a body in a
+    // format this does not decode and answering "wrong password".
+    const bool type = parsed.error() == FormError::UnsupportedType;
+    crow::response r{
+        type ? 415 : 400,
+        type ? "send the login form as application/x-www-form-urlencoded "
+               "or multipart/form-data\n"
+             : "the login form could not be read\n"};
+    r.set_header("Content-Type", "text/plain; charset=utf-8");
+    return r;
+  }
+  auto &form = *parsed;
   auto user = form["user"];
   auto password = form["password"];
   const auto next = SafeNext(form["next"]);
+  const auto csrf = form[kCsrfField];
   for (auto &[k, v] : form) Wipe(v);
+  if (!TokensEqual(csrf, CookieValue(req.get_header_value("Cookie"),
+                                     LoginCsrfCookieName(st.cfg)))) {
+    Wipe(password);
+    spdlog::warn("ui login from {} refused: no or wrong CSRF token",
+                 req.remote_ip_address);
+    return LoginPage(st, req, 403,
+                     "This login form has expired. Try again.", next, "");
+  }
 
   const auto res = st.auth->Login(user, password, req.remote_ip_address);
   Wipe(password);
@@ -200,7 +268,7 @@ auto HandleLoginPost(GateState &st, const crow::request &req)
                    req.remote_ip_address, res.retry_after.count());
       const auto minutes = (res.retry_after.count() + 59) / 60;
       auto r = LoginPage(
-          st, 429,
+          st, req, 429,
           std::format("Too many failed logins from this address. Try "
                       "again in {} minute{}.",
                       minutes, minutes == 1 ? "" : "s"),
@@ -215,7 +283,8 @@ auto HandleLoginPost(GateState &st, const crow::request &req)
     default:
       spdlog::warn("ui login failed from {} for {}", req.remote_ip_address,
                    who);
-      return LoginPage(st, 401, "Wrong user name or password.", next, "");
+      return LoginPage(st, req, 401, "Wrong user name or password.", next,
+                       "");
   }
 }
 
@@ -225,6 +294,7 @@ void AuthGate::before_handle(crow::request &req, crow::response &res,
                              context &ctx) {
   ctx.principal.reset();
   tl_principal.reset();
+  tl_csrf.clear();
   if (!state) return;
   auto &st = *state;
   const std::string_view path = req.url;
@@ -250,8 +320,25 @@ void AuthGate::before_handle(crow::request &req, crow::response &res,
   }
 
   if (auto p = PrincipalFor(st, req)) {
+    const auto token = CsrfTokenFor(
+        st, CookieValue(req.get_header_value("Cookie"),
+                        EffectiveCookieName(st.cfg)));
+    // A session's own request that changes something says so with the
+    // session's token. The login form is the one exception: it checks
+    // the token of its own cookie, session or none.
+    if (!req.upgrade && !IsSafeMethod(req.method) && path != "/login" &&
+        !TokensEqual(SentCsrfToken(req), token)) {
+      spdlog::warn("{} {} from {} (user '{}') refused: no or wrong CSRF "
+                   "token",
+                   crow::method_name(req.method), req.url,
+                   req.remote_ip_address, p->user);
+      crow::response r{403, "missing or wrong CSRF token\n"};
+      r.set_header("Content-Type", "text/plain; charset=utf-8");
+      return Refuse(res, std::move(r));
+    }
     ctx.principal = p;
     tl_principal = std::move(p);
+    tl_csrf = token;
     return;
   }
   if (req.upgrade) return DenyUpgrade(req, "no session");
@@ -272,6 +359,39 @@ void AuthGate::after_handle(crow::request & /*req*/, crow::response &res,
 }
 
 auto CurrentPrincipal() -> std::optional<Principal> { return tl_principal; }
+
+auto CurrentCsrfToken() -> std::string { return tl_csrf; }
+
+auto CsrfTokenFor(const GateState &state, std::string_view session_token)
+    -> std::string {
+  if (session_token.empty() || state.csrf_key.empty()) return {};
+  unsigned char out[32];
+  crypto_generichash(
+      out, sizeof(out),
+      reinterpret_cast<const unsigned char *>(session_token.data()),
+      session_token.size(),
+      reinterpret_cast<const unsigned char *>(state.csrf_key.data()),
+      state.csrf_key.size());
+  char hex[sizeof(out) * 2 + 1];
+  sodium_bin2hex(hex, sizeof(hex), out, sizeof(out));
+  return hex;
+}
+
+auto TokensEqual(std::string_view a, std::string_view b) -> bool {
+  if (a.empty() || a.size() != b.size()) return false;
+  return sodium_memcmp(a.data(), b.data(), a.size()) == 0;
+}
+
+auto LoginCsrfCookieName(const GateConfig &cfg) -> std::string {
+  return cfg.cookie_name + "_csrf";
+}
+
+auto LoginCsrfCookie(const GateConfig &cfg, std::string_view token)
+    -> std::string {
+  return std::format("{}={}; Path=/login; HttpOnly; SameSite=Strict{}",
+                     LoginCsrfCookieName(cfg), token,
+                     cfg.secure_cookie ? "; Secure" : "");
+}
 
 auto CookieValue(std::string_view cookie_header, std::string_view name)
     -> std::string {
@@ -361,6 +481,8 @@ auto InstallAuth(App &app, Authenticator &auth,
   st->auth = &auth;
   st->templates = templates;
   st->cfg = std::move(cfg);
+  st->csrf_key.assign(crypto_generichash_KEYBYTES, '\0');
+  randombytes_buf(st->csrf_key.data(), st->csrf_key.size());
   app.get_middleware<AuthGate>().state = st;
 
   CROW_ROUTE(app, "/login")
@@ -372,7 +494,7 @@ auto InstallAuth(App &app, Authenticator &auth,
             const auto *n = req.url_params.get("next");
             const auto next = SafeNext(n != nullptr ? n : "/");
             if (PrincipalFor(*st, req)) return Redirect(next);
-            return LoginPage(*st, 200, "", next, "");
+            return LoginPage(*st, req, 200, "", next, "");
           });
 
   CROW_ROUTE(app, "/logout")
@@ -390,6 +512,27 @@ auto InstallAuth(App &app, Authenticator &auth,
             return r;
           });
   return st;
+}
+
+auto InstallNotFound(App &app, const render::TemplateEngine *templates)
+    -> void {
+  // A rule, not Crow's catch-all: Crow answers a path no rule has
+  // before any middleware runs, the gate included, and a rule is the
+  // only thing it does not.
+  app.route_dynamic("/<path>")
+      .methods(crow::HTTPMethod::Get, crow::HTTPMethod::Head,
+               crow::HTTPMethod::Post, crow::HTTPMethod::Put,
+               crow::HTTPMethod::Patch, crow::HTTPMethod::Delete)(
+          [templates](const crow::request &req,
+                      std::string /*path*/) -> crow::response {
+            if (templates != nullptr) {
+              return RenderError(*templates, req, 404, "not_found",
+                                 "There is no such page.");
+            }
+            crow::response r{404, "not found\n"};
+            r.set_header("Content-Type", "text/plain; charset=utf-8");
+            return r;
+          });
 }
 
 }  // namespace einheit::ui::auth

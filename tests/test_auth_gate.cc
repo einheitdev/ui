@@ -76,11 +76,15 @@ class GatedServer {
           200, p ? std::format("{}:{}", p->user, RoleName(p->role))
                  : std::string("nobody"));
     });
+    CROW_ROUTE(app_, "/csrf")([] {
+      return crow::response(200, CurrentCsrfToken());
+    });
     CROW_ROUTE(app_, "/act").methods(crow::HTTPMethod::Post)(
         [] { return crow::response(200, "acted"); });
     CROW_ROUTE(app_, "/public.css")
     ([] { return crow::response(200, "body{}"); });
     events_.Mount(app_);
+    InstallNotFound(app_, &engine_);
 
     app_.bindaddr("127.0.0.1").port(port_);
     fut_ = app_.run_async();
@@ -131,14 +135,50 @@ class Gate : public ::testing::Test {
     ASSERT_TRUE(WriteUsersFile(Users().string(), users).has_value());
   }
 
+  // What a browser holds after loading the login page: the form's
+  // CSRF token and the cookie that repeats it.
+  struct LoginForm {
+    std::string token;
+    std::string cookie;
+  };
+
+  static auto LoadLoginForm(httplib::Client &c) -> LoginForm {
+    LoginForm f;
+    auto page = c.Get("/login");
+    if (!page) return f;
+    const auto set = page->get_header_value("Set-Cookie");
+    f.cookie = set.substr(0, set.find(';'));
+    const std::string field = "name=\"csrf\" value=\"";
+    const auto at = page->body.find(field);
+    if (at == std::string::npos) return f;
+    const auto from = at + field.size();
+    f.token = page->body.substr(from, page->body.find('"', from) - from);
+    return f;
+  }
+
+  // Post the login form as a browser would: token and cookie both.
+  static auto PostLogin(httplib::Client &c, httplib::Params params)
+      -> httplib::Result {
+    const auto form = LoadLoginForm(c);
+    params.emplace("csrf", form.token);
+    return c.Post("/login", httplib::Headers{{"Cookie", form.cookie}},
+                  params);
+  }
+
   // Log in and return the Cookie header value to send back.
   static auto LogIn(httplib::Client &c, const std::string &user,
                     const std::string &pw) -> std::string {
-    auto r = c.Post("/login",
-                    httplib::Params{{"user", user}, {"password", pw}});
+    auto r = PostLogin(c, {{"user", user}, {"password", pw}});
     if (!r || r->status != 303) return {};
     const auto set = r->get_header_value("Set-Cookie");
     return set.substr(0, set.find(';'));
+  }
+
+  // The session's CSRF token, read from a page that renders it.
+  static auto SessionCsrf(httplib::Client &c, const std::string &cookie)
+      -> std::string {
+    auto r = c.Get("/csrf", {{"Cookie", cookie}});
+    return r ? r->body : std::string();
   }
 
   fs::path dir_;
@@ -265,12 +305,22 @@ TEST_F(Gate, AnonymousCallersAreSentToLogin) {
   ASSERT_TRUE(post);
   EXPECT_EQ(post->status, 401);
 
-  // Crow answers a path no route has before any middleware runs. That
-  // says only that the path does not exist, and serves nothing.
+  // A path no route has is answered like any other: an anonymous
+  // caller cannot tell which paths exist.
   auto missing = c.Get("/no-such-route");
   ASSERT_TRUE(missing);
-  EXPECT_EQ(missing->status, 404);
-  EXPECT_EQ(missing->body.find("secret"), std::string::npos);
+  EXPECT_EQ(missing->status, 303);
+  EXPECT_EQ(missing->get_header_value("Location"),
+            "/login?next=%2Fno-such-route");
+  auto deep = c.Get("/no/such/route");
+  ASSERT_TRUE(deep);
+  EXPECT_EQ(deep->status, 303);
+  auto missing_post = c.Post("/no-such-route", "", "text/plain");
+  ASSERT_TRUE(missing_post);
+  EXPECT_EQ(missing_post->status, 401);
+  auto missing_head = c.Head("/no-such-route");
+  ASSERT_TRUE(missing_head);
+  EXPECT_EQ(missing_head->status, 303);
 
   auto login = c.Get("/login");
   ASSERT_TRUE(login);
@@ -283,9 +333,9 @@ TEST_F(Gate, LoginOpensASessionAndLogoutEndsIt) {
   AddUser("alice", Role::Operator);
   GatedServer srv(Users());
   auto c = srv.Client();
-  auto r = c.Post("/login", httplib::Params{{"user", "alice"},
-                                            {"password", kPassword},
-                                            {"next", "/data"}});
+  auto r = PostLogin(c, {{"user", "alice"},
+                         {"password", kPassword},
+                         {"next", "/data"}});
   ASSERT_TRUE(r);
   ASSERT_EQ(r->status, 303);
   EXPECT_EQ(r->get_header_value("Location"), "/data");
@@ -307,13 +357,28 @@ TEST_F(Gate, LoginOpensASessionAndLogoutEndsIt) {
   EXPECT_EQ(who->body, "alice:operator");
 
   // An open redirect through `next` is not possible.
-  auto evil = c.Post("/login", httplib::Params{{"user", "alice"},
-                                               {"password", kPassword},
-                                               {"next", "//evil.example"}});
+  auto evil = PostLogin(c, {{"user", "alice"},
+                            {"password", kPassword},
+                            {"next", "//evil.example"}});
   ASSERT_TRUE(evil);
   EXPECT_EQ(evil->get_header_value("Location"), "/");
 
-  auto out = c.Post("/logout", httplib::Headers{{"Cookie", cookie}}, "",
+  // A path no route has, asked for by someone logged in, is a 404.
+  auto missing = c.Get("/no-such-route", {{"Cookie", cookie}});
+  ASSERT_TRUE(missing);
+  EXPECT_EQ(missing->status, 404);
+
+  // Logging out changes something, so it needs the session's token.
+  auto bare = c.Post("/logout", httplib::Headers{{"Cookie", cookie}}, "",
+                     "application/x-www-form-urlencoded");
+  ASSERT_TRUE(bare);
+  EXPECT_EQ(bare->status, 403);
+  auto still = c.Get("/data", {{"Cookie", cookie}});
+  ASSERT_TRUE(still);
+  EXPECT_EQ(still->status, 200);
+
+  auto out = c.Post("/logout", httplib::Headers{{"Cookie", cookie}},
+                    "csrf=" + SessionCsrf(c, cookie),
                     "application/x-www-form-urlencoded");
   ASSERT_TRUE(out);
   EXPECT_EQ(out->status, 303);
@@ -329,15 +394,13 @@ TEST_F(Gate, WrongPasswordIsRefusedThenRateLimited) {
   GatedServer srv(Users(), /*max_failures=*/3);
   auto c = srv.Client();
   for (int i = 0; i < 3; ++i) {
-    auto r = c.Post("/login", httplib::Params{{"user", "alice"},
-                                              {"password", "wrong guess"}});
+    auto r = PostLogin(c, {{"user", "alice"}, {"password", "wrong guess"}});
     ASSERT_TRUE(r);
     EXPECT_EQ(r->status, 401) << i;
     EXPECT_TRUE(r->get_header_value("Set-Cookie").empty());
     EXPECT_NE(r->body.find("Wrong user name or password"), std::string::npos);
   }
-  auto limited = c.Post("/login", httplib::Params{{"user", "alice"},
-                                                  {"password", kPassword}});
+  auto limited = PostLogin(c, {{"user", "alice"}, {"password", kPassword}});
   ASSERT_TRUE(limited);
   EXPECT_EQ(limited->status, 429);
   EXPECT_FALSE(limited->get_header_value("Retry-After").empty());
@@ -370,10 +433,146 @@ TEST_F(Gate, CrossOriginPostIsRefused) {
                   "", "text/plain");
   ASSERT_TRUE(r);
   EXPECT_EQ(r->status, 403);
-  auto ok = c.Post("/act", httplib::Headers{{"Cookie", cookie}}, "",
-                   "text/plain");
+  auto ok = c.Post("/act",
+                   httplib::Headers{{"Cookie", cookie},
+                                    {"X-CSRF-Token", SessionCsrf(c, cookie)}},
+                   "", "text/plain");
   ASSERT_TRUE(ok);
   EXPECT_EQ(ok->status, 200);
+}
+
+TEST_F(Gate, APostNeedsTheSessionsCsrfToken) {
+  AddUser("alice", Role::Admin);
+  AddUser("bob", Role::Admin);
+  GatedServer srv(Users());
+  auto c = srv.Client();
+  const auto cookie = LogIn(c, "alice", kPassword);
+  ASSERT_FALSE(cookie.empty());
+  const auto token = SessionCsrf(c, cookie);
+  ASSERT_EQ(token.size(), 64U);
+
+  // Same origin, a live session, and no token: refused.
+  auto none = c.Post("/act", httplib::Headers{{"Cookie", cookie}}, "",
+                     "text/plain");
+  ASSERT_TRUE(none);
+  EXPECT_EQ(none->status, 403);
+  EXPECT_NE(none->body.find("CSRF"), std::string::npos);
+
+  auto wrong = c.Post("/act",
+                      httplib::Headers{{"Cookie", cookie},
+                                       {"X-CSRF-Token", std::string(64, 'a')}},
+                      "", "text/plain");
+  ASSERT_TRUE(wrong);
+  EXPECT_EQ(wrong->status, 403);
+
+  // Another session's token is not this session's.
+  const auto bob = LogIn(c, "bob", kPassword);
+  ASSERT_FALSE(bob.empty());
+  auto crossed = c.Post("/act",
+                        httplib::Headers{{"Cookie", cookie},
+                                         {"X-CSRF-Token", SessionCsrf(c, bob)}},
+                        "", "text/plain");
+  ASSERT_TRUE(crossed);
+  EXPECT_EQ(crossed->status, 403);
+
+  // The header HTMX sends, and the field a plain form carries, in
+  // either encoding a form has.
+  auto header = c.Post("/act",
+                       httplib::Headers{{"Cookie", cookie},
+                                        {"X-CSRF-Token", token}},
+                       "", "text/plain");
+  ASSERT_TRUE(header);
+  EXPECT_EQ(header->status, 200);
+  auto field = c.Post("/act", httplib::Headers{{"Cookie", cookie}},
+                      "x=1&csrf=" + token,
+                      "application/x-www-form-urlencoded");
+  ASSERT_TRUE(field);
+  EXPECT_EQ(field->status, 200);
+  httplib::MultipartFormDataItems parts = {{"csrf", token, "", ""}};
+  auto multipart =
+      c.Post("/act", httplib::Headers{{"Cookie", cookie}}, parts);
+  ASSERT_TRUE(multipart);
+  EXPECT_EQ(multipart->status, 200);
+
+  // Reading needs none.
+  auto get = c.Get("/data", {{"Cookie", cookie}});
+  ASSERT_TRUE(get);
+  EXPECT_EQ(get->status, 200);
+}
+
+TEST_F(Gate, TheLoginFormCarriesItsOwnCsrfToken) {
+  AddUser("alice", Role::Admin);
+  GatedServer srv(Users());
+  auto c = srv.Client();
+  const auto form = LoadLoginForm(c);
+  ASSERT_EQ(form.token.size(), 64U);
+  EXPECT_NE(form.cookie.find("einheit_session_csrf="), std::string::npos);
+
+  // The right password without the token logs nobody in: a page on
+  // another site can post this form, and cannot read the token.
+  auto bare = c.Post("/login", httplib::Params{{"user", "alice"},
+                                               {"password", kPassword}});
+  ASSERT_TRUE(bare);
+  EXPECT_EQ(bare->status, 403);
+  EXPECT_NE(bare->body.find("expired"), std::string::npos);
+
+  // The field without the cookie, and a field that is not the cookie.
+  auto no_cookie =
+      c.Post("/login", httplib::Params{{"user", "alice"},
+                                       {"password", kPassword},
+                                       {"csrf", form.token}});
+  ASSERT_TRUE(no_cookie);
+  EXPECT_EQ(no_cookie->status, 403);
+  auto mismatch = c.Post("/login", httplib::Headers{{"Cookie", form.cookie}},
+                         httplib::Params{{"user", "alice"},
+                                         {"password", kPassword},
+                                         {"csrf", std::string(64, 'b')}});
+  ASSERT_TRUE(mismatch);
+  EXPECT_EQ(mismatch->status, 403);
+
+  // A caller that already holds the cookie is not handed a new one,
+  // so a second tab does not invalidate the first tab's form.
+  auto again = c.Get("/login", {{"Cookie", form.cookie}});
+  ASSERT_TRUE(again);
+  EXPECT_TRUE(again->get_header_value("Set-Cookie").empty());
+  EXPECT_NE(again->body.find(form.token), std::string::npos);
+}
+
+TEST_F(Gate, LoginReadsMultipartAndRefusesWhatItCannotRead) {
+  AddUser("alice", Role::Admin);
+  GatedServer srv(Users());
+  auto c = srv.Client();
+  const auto form = LoadLoginForm(c);
+
+  // `curl -F` and a form with enctype=multipart/form-data send this.
+  // It used to be answered 401 "wrong user name or password".
+  httplib::MultipartFormDataItems parts = {
+      {"user", "alice", "", ""},
+      {"password", kPassword, "", ""},
+      {"csrf", form.token, "", ""},
+      {"next", "/data", "", ""},
+  };
+  auto ok = c.Post("/login", httplib::Headers{{"Cookie", form.cookie}}, parts);
+  ASSERT_TRUE(ok);
+  EXPECT_EQ(ok->status, 303);
+  EXPECT_EQ(ok->get_header_value("Location"), "/data");
+  EXPECT_NE(ok->get_header_value("Set-Cookie").find("einheit_session="),
+            std::string::npos);
+
+  // JSON is not a form: said so, with the types that are.
+  auto json = c.Post("/login", httplib::Headers{{"Cookie", form.cookie}},
+                     R"({"user":"alice","password":"x"})",
+                     "application/json");
+  ASSERT_TRUE(json);
+  EXPECT_EQ(json->status, 415);
+  EXPECT_NE(json->body.find("multipart/form-data"), std::string::npos);
+  EXPECT_TRUE(json->get_header_value("Set-Cookie").empty());
+
+  auto broken = c.Post("/login", httplib::Headers{{"Cookie", form.cookie}},
+                       "no boundary in here",
+                       "multipart/form-data; boundary=xyz");
+  ASSERT_TRUE(broken);
+  EXPECT_EQ(broken->status, 400);
 }
 
 TEST_F(Gate, WebSocketNeedsASession) {

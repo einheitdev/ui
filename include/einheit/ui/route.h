@@ -150,6 +150,16 @@ auto LayoutSettingsPath() -> std::string;
 /// @param nav Pre-built JSON array (typically `NavToJson(...)`).
 auto SetLayoutPrimaryNav(nlohmann::json nav) -> void;
 
+/// Set the layout the framework's own pages (RenderError) are wrapped
+/// in. "layout" by default; a product that selects another shell for
+/// its pages sets it here once at startup, so an error page does not
+/// fall back to a different look.
+/// @param layout Logical template name.
+auto SetDefaultLayout(std::string layout) -> void;
+
+/// The layout set by SetDefaultLayout.
+auto DefaultLayoutName() -> std::string;
+
 /// Set the brand label the layout uses when a route handler
 /// doesn't supply `meta.brand`. Same call-once-at-startup
 /// pattern as SetLayoutPrimaryNav.

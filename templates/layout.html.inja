@@ -24,6 +24,10 @@
       }
     } catch (e) { /* private mode — fall through to default */ }
   </script>
+  {# The session's CSRF token. Every request that changes something
+     must carry it (auth/gate.h): HTMX requests send it through the
+     hx-headers below, a plain form through a hidden `csrf` field. #}
+  <meta name="csrf-token" content="{{ meta.csrf }}">
   <title>{{ meta.title | default("einheit") }}</title>
   <link rel="stylesheet" href="/assets/base.css">
   <link rel="stylesheet" href="/assets/uplot.min.css">
@@ -37,6 +41,7 @@
   <script src="/assets/uplot.min.js" defer></script>
 </head>
 <body class="app-shell" hx-ext="ws" ws-connect="/events"
+      hx-headers='{"X-CSRF-Token": "{{ meta.csrf }}"}'
       hx-boost="true"
       hx-target="main.app-main"
       hx-select="main.app-main"

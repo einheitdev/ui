@@ -32,6 +32,17 @@ auto InstallAuth(App &app, Authenticator &auth,
 
 /// The gate's state on `app`; null when not armed.
 /// @param app The app.
+/// Register the rule that answers every path no other rule has, so
+/// that such a request passes the gate like any other: 404 for a
+/// caller with a session, the login redirect for one without. Call it
+/// LAST, after every route is mounted: among several matching rules
+/// Crow takes the one registered first, so this one never shadows a
+/// real route. `/` is not matched and needs a route of its own.
+/// @param app The Crow app.
+/// @param templates Renders the 404 page; null for plain text.
+auto InstallNotFound(App &app, const render::TemplateEngine *templates)
+    -> void;
+
 auto GateOf(App &app) -> std::shared_ptr<GateState>;
 
 }  // namespace einheit::ui::auth

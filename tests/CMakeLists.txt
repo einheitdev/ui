@@ -25,6 +25,7 @@ einheit_ui_add_test(test_signals)
 einheit_ui_add_test(test_listen_policy)
 einheit_ui_add_test(test_auth_store)
 einheit_ui_add_test(test_auth_session)
+einheit_ui_add_test(test_auth_form)
 
 # The gate against a live server: renders the framework's auth pages
 # from disk and drives them with cpp-httplib and a raw socket.

@@ -61,6 +61,10 @@ std::mutex &PrimaryMu() {
   static std::mutex m;
   return m;
 }
+std::string &DefaultLayout() {
+  static std::string l = "layout";
+  return l;
+}
 nlohmann::json &PrimaryNav() {
   static nlohmann::json n = nlohmann::json::array();
   return n;
@@ -124,6 +128,16 @@ auto LayoutSettingsPath() -> std::string {
 auto SetLayoutPrimaryNav(nlohmann::json nav) -> void {
   std::lock_guard<std::mutex> lk(PrimaryMu());
   PrimaryNav() = std::move(nav);
+}
+
+auto SetDefaultLayout(std::string layout) -> void {
+  std::lock_guard<std::mutex> lk(PrimaryMu());
+  DefaultLayout() = std::move(layout);
+}
+
+auto DefaultLayoutName() -> std::string {
+  std::lock_guard<std::mutex> lk(PrimaryMu());
+  return DefaultLayout();
 }
 
 auto SetLayoutPrimaryBrand(std::string brand) -> void {
@@ -230,6 +244,10 @@ auto Render(const render::TemplateEngine &eng, ResponseFormat fmt,
         meta["role"] =
             who ? std::string(auth::RoleName(who->role)) : std::string();
       }
+      // The session's CSRF token, for the layout's meta tag, its
+      // hx-headers and every form's hidden field. Empty without a
+      // session.
+      if (!meta.contains("csrf")) meta["csrf"] = auth::CurrentCsrfToken();
       nlohmann::json layout_ctx = nlohmann::json::object();
       layout_ctx["meta"] = std::move(meta);
       layout_ctx["data"] = args.data;
@@ -279,7 +297,7 @@ auto RenderError(const render::TemplateEngine &eng,
   }
   RenderArgs args;
   args.fragment = "partials/error";
-  args.layout = "layout";
+  args.layout = DefaultLayoutName();
   args.data = {{"code", code}, {"message", message}, {"hint", hint}};
   args.meta = {{"title", "error"}};
   if (auto rendered = Render(eng, fmt, args); rendered) {
