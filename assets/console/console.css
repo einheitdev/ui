@@ -125,6 +125,9 @@ html, body { height: 100%; }
 
 body.c-app {
   margin: 0;
+  /* The shell is the viewport: what does not fit scrolls inside
+   * .c-content, never the document sideways. */
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   background: var(--c-bg);
@@ -138,6 +141,11 @@ body.c-app {
 .c-app a { color: var(--c-text); text-decoration: none; }
 .c-app a:hover { color: var(--c-text); text-decoration: underline; }
 .c-app button, .c-app input { font: inherit; color: inherit; }
+/* Scrollbars in the theme's own colours, not the platform's. */
+.c-app * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--c-border-strong) transparent;
+}
 .c-app :focus-visible {
   outline: 2px solid var(--c-blue);
   outline-offset: 1px;
@@ -401,13 +409,15 @@ body.c-app {
 .c-main {
   flex: 1 1 0;
   min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
 }
 .c-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 8px 12px;
   flex: none;
   min-height: 46px;
   padding: 6px 14px;
@@ -436,6 +446,8 @@ body.c-app {
   white-space: nowrap;
 }
 .c-content {
+  container-type: inline-size;
+  container-name: page;
   flex: 1 1 0;
   min-height: 0;
   padding: 12px;
@@ -444,7 +456,7 @@ body.c-app {
   gap: 12px;
   overflow: auto;
 }
-.c-row { display: flex; gap: 12px; min-width: 0; }
+.c-row { display: flex; gap: 12px; min-width: 0; flex: none; }
 .c-row-fill { flex: 1 1 0; min-height: 240px; }
 
 /* ---- status bar -------------------------------------------------- */
@@ -468,7 +480,14 @@ body.c-app {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  flex: none;
+}
+/* The one item that may be long (why fd is not connected) gives way. */
+.c-status-item:first-child {
+  flex: 0 1 auto;
   min-width: 0;
+}
+.c-status-item:first-child > span:last-child {
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -635,7 +654,11 @@ body.c-app {
   text-overflow: ellipsis;
 }
 .c-app .c-panel-tools a { color: var(--c-muted); }
-.c-panel-body { flex: 1 1 0; min-height: 0; overflow: auto; }
+/* Sized by its content; where the row gives the panel a height, it
+ * shrinks to that and scrolls. Never `flex-basis: 0`: in a row with no
+ * height of its own that collapses the body to nothing and the panel
+ * clips it. */
+.c-panel-body { flex: 1 1 auto; min-height: 0; overflow: auto; }
 .c-panel-foot {
   display: flex;
   gap: 14px;
@@ -651,9 +674,16 @@ body.c-app {
 
 /* ---- status cells --------------------------------------------------- */
 
-.c-cells { display: flex; gap: 12px; flex: none; }
+/* Seven cells in a row where they fit, four and three where they do
+ * not, two abreast on a phone: decided by the room the page area has
+ * (a container query), so a zoomed browser and an open rail count. */
+.c-cells {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 12px;
+  flex: none;
+}
 .c-cell {
-  flex: 1 1 0;
   min-width: 0;
   padding: 10px 12px;
   display: flex;
@@ -869,12 +899,20 @@ body.c-app {
   color: var(--c-muted);
   pointer-events: none;
 }
-.c-plot-table {
+/* Read by a screen reader, seen by nobody. On the wrapper, not on the
+ * table: `overflow` does not apply to a table box and a caption lies
+ * outside it, so a "hidden" table showed its caption over the page. */
+.c-sr {
   position: absolute;
   width: 1px;
   height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
   overflow: hidden;
+  clip: rect(0 0 0 0);
   clip-path: inset(50%);
+  white-space: nowrap;
 }
 .c-app .uplot { font-family: var(--c-mono); }
 .c-app .u-cursor-x, .c-app .u-cursor-y {
@@ -1093,96 +1131,254 @@ body.c-app {
 .c-legacy .badge-info { --c-pill: var(--c-blue); }
 .c-legacy a { text-decoration: underline; }
 
-/* ---- login and setup pages --------------------------------------------- */
+/* ---- login and setup pages ------------------------------------------- */
 
 body.c-auth {
+  position: relative;
   margin: 0;
   min-height: 100%;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 18px;
+  padding: 32px 16px;
   background: var(--c-bg);
   color: var(--c-text);
   font-family: var(--c-sans);
   font-size: 13px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
 }
-.c-auth-card {
-  width: 340px;
-  max-width: calc(100vw - 32px);
-  padding: 22px 22px 20px;
-  background: var(--c-panel);
-  border: 1px solid var(--c-border);
-  border-radius: var(--c-r);
+/* A still field of points behind the card, densest at the centre. */
+body.c-auth::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(var(--c-border-strong) 1px,
+                                    transparent 1.5px);
+  background-size: 22px 22px;
+  background-position: center;
+  -webkit-mask-image: radial-gradient(ellipse 60% 55% at 50% 45%,
+                                      #000 0%, transparent 100%);
+  mask-image: radial-gradient(ellipse 60% 55% at 50% 45%, #000 0%,
+                              transparent 100%);
+  opacity: 0.55;
 }
-.c-auth-card .c-logo { margin: 0 0 18px; }
-.c-auth-card .c-logo img { height: 26px; }
-.c-auth-card h1 { margin: 0 0 14px; font-size: 15px; font-weight: 600; }
-.c-auth-card label {
-  display: block;
-  margin: 12px 0 5px;
-  font-size: 11.5px;
-  font-weight: 600;
+.c-auth > * { position: relative; }
+.c-auth-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.c-auth-head .c-logo { margin: 0; }
+.c-auth-head .c-logo img { height: 38px; }
+.c-auth-where {
+  font-family: var(--c-mono);
+  font-size: 12px;
   color: var(--c-muted);
 }
-.c-auth-card input[type="text"], .c-auth-card input[type="password"] {
-  width: 100%;
-  padding: 8px 10px;
+.c-auth-where b { color: var(--c-text); font-weight: 500; }
+.c-auth-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  border: 1px solid color-mix(in srgb, var(--c-red) 40%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--c-red) 10%, var(--c-panel));
+  font-family: var(--c-mono);
+  font-size: 11.5px;
+  color: var(--c-red-text);
+}
+.c-auth-card {
+  width: 380px;
+  max-width: 100%;
+  padding: 24px 24px 22px;
+  background: var(--c-panel);
+  border: 1px solid var(--c-border);
+  border-radius: 10px;
+  box-shadow: var(--c-shadow);
+}
+.c-auth-card h1 { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
+.c-auth-sub { margin: 0 0 16px; font-size: 12.5px; color: var(--c-muted); }
+.c-field { margin-top: 14px; }
+.c-field label {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--c-text2);
+}
+.c-field-hint { font-weight: 400; color: var(--c-amber); }
+.c-field-hint[hidden] { display: none; }
+.c-field-box { position: relative; display: flex; }
+.c-field input {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 38px;
+  padding: 0 12px;
   border: 1px solid var(--c-border-strong);
-  border-radius: var(--c-rs);
+  border-radius: var(--c-r);
   background: var(--c-bg);
   color: var(--c-text);
   font-family: var(--c-mono);
-  font-size: 13px;
+  font-size: 13.5px;
+  transition: border-color 0.12s, box-shadow 0.12s;
+}
+.c-field input:hover { border-color: var(--c-dim); }
+.c-field input:focus {
+  outline: 0;
+  border-color: var(--c-blue);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-blue) 28%, transparent);
+}
+.c-auth-card[data-kind="credentials"] .c-field input {
+  border-color: color-mix(in srgb, var(--c-red) 60%, var(--c-border));
+}
+.c-field input.c-has-toggle { padding-right: 62px; }
+.c-field-toggle {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--c-muted);
+  font-family: var(--c-sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.c-field-toggle:hover { background: var(--c-panel2); color: var(--c-text); }
+.c-field-toggle:focus-visible {
+  outline: 2px solid var(--c-blue);
+  outline-offset: 0;
 }
 .c-auth-card .c-btn {
   width: 100%;
   justify-content: center;
-  margin-top: 18px;
-  padding: 8px 11px;
-  font-size: 13px;
+  height: 38px;
+  margin-top: 20px;
+  border-radius: var(--c-r);
+  font-size: 13.5px;
 }
-.c-auth-error {
+.c-auth-card .c-btn:focus-visible {
+  outline: 0;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-blue) 40%, transparent);
+}
+.c-auth-msg {
+  display: flex;
+  gap: 9px;
   margin: 0 0 4px;
-  padding: 8px 10px;
-  border: 1px solid color-mix(in srgb, var(--c-red) 40%, transparent);
-  border-radius: var(--c-rs);
-  background: color-mix(in srgb, var(--c-red) 12%, transparent);
-  color: var(--c-red-text);
+  padding: 9px 11px;
+  border: 1px solid color-mix(in srgb, var(--c-msg) 40%, transparent);
+  border-radius: var(--c-r);
+  background: color-mix(in srgb, var(--c-msg) 11%, transparent);
+  color: var(--c-text);
   font-size: 12.5px;
+  --c-msg: var(--c-red);
 }
-.c-auth-card p { margin: 0 0 10px; line-height: 1.5; color: var(--c-text2); }
+.c-auth-msg .c-ic { margin-top: 2px; color: var(--c-msg); }
+.c-auth-msg[data-kind="expired"] { --c-msg: var(--c-amber); }
+.c-auth-msg[data-kind="limited"] { --c-msg: var(--c-amber); }
+.c-auth-card p { margin: 0 0 10px; color: var(--c-text2); }
+.c-auth-steps {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.c-auth-steps li {
+  position: relative;
+  padding: 0 0 14px 34px;
+  counter-increment: step;
+  color: var(--c-text2);
+}
+.c-auth-steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: -1px;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--c-border-strong);
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--c-mono);
+  font-size: 11px;
+  color: var(--c-muted);
+}
+.c-auth-steps li:last-child { padding-bottom: 0; }
 .c-auth-card pre {
-  margin: 0;
-  padding: 9px 10px;
+  margin: 8px 0 0;
+  padding: 9px 11px;
   border: 1px solid var(--c-border);
   border-radius: var(--c-rs);
   background: var(--c-bg);
   font-family: var(--c-mono);
   font-size: 12px;
+  color: var(--c-text);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.c-auth-foot {
+  font-family: var(--c-mono);
+  font-size: 11px;
+  color: var(--c-dim);
+  text-align: center;
 }
 
 /* ---- narrow screens ---------------------------------------------------- */
 
-@media (max-width: 1180px) {
-  .c-cells { flex-wrap: wrap; }
-  .c-cell { flex: 1 1 150px; }
+@media (max-width: 1280px) {
   .c-cmd { width: 220px; }
+}
+@media (max-width: 1200px) {
+  .c-status .c-optional { display: none; }
+}
+/* By the room the page area has, not the window: */
+@container page (max-width: 1130px) {
+  .c-cells { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  /* Three tables abreast become two and one. */
+  .c-row-three { flex: none; flex-wrap: wrap; min-height: 0; }
+  .c-row-three > .c-panel {
+    flex: 1 1 380px;
+    min-height: 150px;
+    max-height: 360px;
+  }
+}
+@container page (max-width: 860px) {
+  /* `.c-content` in front: these must win over the helper classes
+   * (.c-row-plot's fixed height) wherever those are written. */
+  .c-content .c-row { flex-direction: column; flex-wrap: nowrap; }
+  .c-content .c-row-fill,
+  .c-content .c-row-plot,
+  .c-content .c-row-three { flex: none; min-height: 0; }
+  .c-content .c-row > .c-panel {
+    flex: none;
+    min-height: 120px;
+    max-height: 72vh;
+  }
+  .c-content .c-row > .c-panel:has(.c-stack) { height: 72vh; }
+  .c-content .c-row > .c-panel[data-inspector] { max-height: none; }
+}
+@container page (max-width: 560px) {
+  .c-cells { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .c-scroll > .c-table { min-width: 620px; }
+  .c-panel-body > .c-table { min-width: 500px; }
 }
 @media (max-width: 900px) {
   .c-rail { width: 48px; padding: 8px 0; overflow: visible; }
   .c-rail-item { justify-content: center; margin: 2px 6px; padding: 8px 0; }
   .c-rail-item span, .c-rail-sub { display: none; }
   .c-crumbs { display: none; }
-  .c-row { flex-direction: column; }
-  .c-row > .c-panel { flex: none; min-height: 120px; max-height: 72vh; }
-  .c-row > .c-panel:has(.c-stack) { height: 72vh; }
-  .c-row > .c-panel[data-inspector] { max-height: none; }
-  .c-scroll > .c-table { min-width: 620px; }
-  .c-row-fill { flex: none; min-height: 0; }
-  .c-toolbar { flex-wrap: wrap; }
-  .c-status-right .c-optional, .c-status .c-optional { display: none; }
   .c-cmd { width: auto; flex: 1 1 0; }
   .c-cmd .c-kbd { display: none; }
 }
@@ -1190,7 +1386,7 @@ body.c-auth {
   .c-node { max-width: 110px; }
   .c-logo img { height: 16px; }
   .c-content { padding: 8px; gap: 8px; }
-  .c-cell { flex: 1 1 130px; }
+  .c-status-right .c-status-item:not([data-clock]) { display: none; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .c-dot[data-state="live"] { animation: c-pulse 2s ease-in-out infinite; }
@@ -1241,6 +1437,4 @@ body.c-auth {
 }
 .c-kvs-wide .c-kv dt { flex-basis: 120px; }
 [data-stale="true"] { opacity: 0.6; }
-@media (max-width: 900px) {
-  .c-row-plot { flex: none; }
-}
+

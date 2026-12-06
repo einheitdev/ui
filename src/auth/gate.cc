@@ -86,6 +86,14 @@ auto AuthPage(const GateState &st, std::string_view name,
               nlohmann::json data, int status, std::string_view fallback)
     -> crow::response {
   data["product"] = st.cfg.product;
+  if (st.cfg.page_extra) {
+    const auto extra = st.cfg.page_extra();
+    if (extra.is_object()) {
+      for (const auto &[k, v] : extra.items()) {
+        if (!data.contains(k)) data[k] = v;
+      }
+    }
+  }
   if (st.templates != nullptr) {
     if (auto body = st.templates->Render(name, data)) {
       crow::response r{status, *body};
@@ -136,15 +144,21 @@ auto SetupPage(GateState &st, const crow::request &req) -> crow::response {
 // in a cookie and in the form, which a page on another site can
 // neither read nor set. The caller's cookie is kept when it has one,
 // so a second tab does not invalidate the first tab's form.
+//
+// `kind` says which message `error` is, for a template that draws
+// them differently: "credentials", "expired" (the form's token, or the
+// session that was being used), "limited", or "" for none.
 auto LoginPage(const GateState &st, const crow::request &req, int status,
                std::string_view error, std::string_view next,
-               std::string_view user) -> crow::response {
+               std::string_view user, std::string_view kind = "")
+    -> crow::response {
   auto token = CookieValue(req.get_header_value("Cookie"),
                            LoginCsrfCookieName(st.cfg));
   const bool fresh = !IsHexToken(token);
   if (fresh) token = RandomHex(32);
   auto r = AuthPage(st, "auth/login",
                     {{"error", std::string(error)},
+                     {"kind", std::string(kind)},
                      {"next", std::string(next)},
                      {"user", std::string(user)},
                      {"csrf", token}},
@@ -162,7 +176,8 @@ auto Redirect(std::string_view to) -> crow::response {
 }
 
 // What an unauthenticated request gets, in the shape it asked for.
-auto Unauthenticated(const crow::request &req) -> crow::response {
+auto Unauthenticated(const crow::request &req, bool had_session)
+    -> crow::response {
   if (IsHxRequest(req)) {
     // HTMX follows HX-Redirect with a full navigation, so an expired
     // session on a boosted click lands on the login page rather than
@@ -181,7 +196,9 @@ auto Unauthenticated(const crow::request &req) -> crow::response {
     return r;
   }
   if (IsSafeMethod(req.method)) {
-    return Redirect("/login?next=" + render::EscapeUrl(SafeNext(req.raw_url)));
+    return Redirect("/login?next=" +
+                    render::EscapeUrl(SafeNext(req.raw_url)) +
+                    (had_session ? "&expired=1" : ""));
   }
   crow::response r{401, "log in first\n"};
   r.set_header("Content-Type", "text/plain; charset=utf-8");
@@ -247,7 +264,8 @@ auto HandleLoginPost(GateState &st, const crow::request &req)
     spdlog::warn("ui login from {} refused: no or wrong CSRF token",
                  req.remote_ip_address);
     return LoginPage(st, req, 403,
-                     "This login form has expired. Try again.", next, "");
+                     "This login form has expired. Try again.", next, "",
+                     "expired");
   }
 
   const auto res = st.auth->Login(user, password, req.remote_ip_address);
@@ -272,7 +290,7 @@ auto HandleLoginPost(GateState &st, const crow::request &req)
           std::format("Too many failed logins from this address. Try "
                       "again in {} minute{}.",
                       minutes, minutes == 1 ? "" : "s"),
-          next, "");
+          next, "", "limited");
       r.set_header("Retry-After", std::to_string(res.retry_after.count()));
       return r;
     }
@@ -284,7 +302,7 @@ auto HandleLoginPost(GateState &st, const crow::request &req)
       spdlog::warn("ui login failed from {} for {}", req.remote_ip_address,
                    who);
       return LoginPage(st, req, 401, "Wrong user name or password.", next,
-                       "");
+                       "", "credentials");
   }
 }
 
@@ -344,7 +362,13 @@ void AuthGate::before_handle(crow::request &req, crow::response &res,
   if (req.upgrade) return DenyUpgrade(req, "no session");
   if (path == "/login") return;
   if (IsPublic(st, path) && IsSafeMethod(req.method)) return;
-  Refuse(res, Unauthenticated(req));
+  // A cookie that opens nothing is a session that ended (idle, the
+  // account changed, the dashboard restarted), not a first visit.
+  const bool had_session =
+      !CookieValue(req.get_header_value("Cookie"),
+                   EffectiveCookieName(st.cfg))
+           .empty();
+  Refuse(res, Unauthenticated(req, had_session));
 }
 
 void AuthGate::after_handle(crow::request & /*req*/, crow::response &res,
@@ -494,6 +518,14 @@ auto InstallAuth(App &app, Authenticator &auth,
             const auto *n = req.url_params.get("next");
             const auto next = SafeNext(n != nullptr ? n : "/");
             if (PrincipalFor(*st, req)) return Redirect(next);
+            // Sent here with a session cookie that no longer opens
+            // anything: say so, instead of a bare form that looks as
+            // if the dashboard forgot who was there.
+            if (req.url_params.get("expired") != nullptr) {
+              return LoginPage(*st, req, 200,
+                               "Your session ended. Log in again.", next,
+                               "", "expired");
+            }
             return LoginPage(*st, req, 200, "", next, "");
           });
 

@@ -418,6 +418,29 @@ TEST_F(Gate, WrongPasswordIsRefusedThenRateLimited) {
   EXPECT_TRUE(limited->get_header_value("Set-Cookie").empty());
 }
 
+TEST_F(Gate, ASessionThatEndedIsToldSoAndAFirstVisitIsNot) {
+  AddUser("alice", Role::Admin);
+  GatedServer srv(Users());
+  auto c = srv.Client();
+  auto first = c.Get("/data");
+  ASSERT_TRUE(first);
+  EXPECT_EQ(first->get_header_value("Location"), "/login?next=%2Fdata");
+  auto stale = c.Get("/data", {{"Cookie", "einheit_session=gone"}});
+  ASSERT_TRUE(stale);
+  EXPECT_EQ(stale->get_header_value("Location"),
+            "/login?next=%2Fdata&expired=1");
+  auto page = c.Get("/login?next=%2Fdata&expired=1");
+  ASSERT_TRUE(page);
+  EXPECT_EQ(page->status, 200);
+  EXPECT_NE(page->body.find("Your session ended"), std::string::npos);
+  // The way back is kept.
+  EXPECT_NE(page->body.find("name=\"next\" value=\"/data\""),
+            std::string::npos);
+  auto plain = c.Get("/login");
+  ASSERT_TRUE(plain);
+  EXPECT_EQ(plain->body.find("Your session ended"), std::string::npos);
+}
+
 TEST_F(Gate, ForgedOrStaleCookiesAreRefused) {
   AddUser("alice", Role::Admin);
   GatedServer srv(Users());

@@ -47,6 +47,7 @@
 #ifndef INCLUDE_EINHEIT_UI_AUTH_GATE_H_
 #define INCLUDE_EINHEIT_UI_AUTH_GATE_H_
 
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -54,6 +55,7 @@
 #include <vector>
 
 #include <crow.h>
+#include <nlohmann/json.hpp>
 
 #include "einheit/ui/auth/authenticator.h"
 
@@ -80,6 +82,13 @@ struct GateConfig {
   /// The command that creates the first account, shown on the setup
   /// page, e.g. `einheit-f set ui user <name> role admin`.
   std::string setup_command;
+  /// Extra values for the login and setup templates, asked on every
+  /// render: a product's own login page can show its host name or a
+  /// one-line state. Whatever this returns is shown to callers who
+  /// have NOT logged in, so it must carry nothing they should not
+  /// know. Keys the gate sets itself (`error`, `kind`, `next`, `user`,
+  /// `csrf`, `product`, ...) are not overridden. May be empty.
+  std::function<nlohmann::json()> page_extra;
 };
 
 /// The gate's armed state. Shared by the middleware and the routes.
