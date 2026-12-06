@@ -1071,6 +1071,9 @@
   }
 
   function onKey(e) {
+    // While the console asks something, the keys are the dialog's:
+    // Enter is its primary button, not "open the selected row".
+    if (doc.querySelector('dialog[open]')) return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
       if (cmd.input) cmd.input.focus();
