@@ -668,29 +668,20 @@ body.c-app {
 }
 .c-chip button:hover { background: var(--c-border); color: var(--c-text); }
 
-.c-pill {
-  display: inline-block;
-  padding: 1px 8px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--c-pill) 34%, transparent);
-  background: color-mix(in srgb, var(--c-pill) 13%, transparent);
-  color: var(--c-pill);
+/* A state said as a word in its colour: no box, no border, no
+ * ground. The word is the signal; the colour repeats it. */
+.c-word {
+  color: var(--c-word);
   font-family: var(--c-mono);
-  font-size: 10.5px;
+  font-size: var(--c-fs-xs);
   font-weight: 600;
   white-space: nowrap;
-  --c-pill: var(--c-muted);
+  --c-word: var(--c-muted);
 }
-.c-pill[data-state="good"] { --c-pill: var(--c-green); }
-.c-pill[data-state="warn"] { --c-pill: var(--c-amber); }
-.c-pill[data-state="bad"] { --c-pill: var(--c-red-text); }
-.c-pill[data-state="info"] { --c-pill: var(--c-blue); }
-.c-pill-solid {
-  padding: 2px 8px;
-  border: 0;
-  background: var(--c-pill);
-  color: var(--c-bg);
-}
+.c-word[data-state="good"] { --c-word: var(--c-green); }
+.c-word[data-state="warn"] { --c-word: var(--c-amber); }
+.c-word[data-state="bad"] { --c-word: var(--c-red-text); }
+.c-word[data-state="info"] { --c-word: var(--c-text2); }
 
 /* ---- panels -------------------------------------------------------- */
 
@@ -1342,21 +1333,16 @@ body.c-app {
   font-size: var(--c-fs-sm);
 }
 .c-legacy .badge {
-  display: inline-block;
-  padding: 1px 8px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--c-pill) 34%, transparent);
-  background: color-mix(in srgb, var(--c-pill) 13%, transparent);
-  color: var(--c-pill);
+  color: var(--c-word);
   font-family: var(--c-mono);
-  font-size: 10.5px;
+  font-size: var(--c-fs-xs);
   font-weight: 600;
-  --c-pill: var(--c-muted);
+  --c-word: var(--c-muted);
 }
-.c-legacy .badge-good { --c-pill: var(--c-green); }
-.c-legacy .badge-warn { --c-pill: var(--c-amber); }
-.c-legacy .badge-bad { --c-pill: var(--c-red-text); }
-.c-legacy .badge-info { --c-pill: var(--c-blue); }
+.c-legacy .badge-good { --c-word: var(--c-green); }
+.c-legacy .badge-warn { --c-word: var(--c-amber); }
+.c-legacy .badge-bad { --c-word: var(--c-red-text); }
+.c-legacy .badge-info { --c-word: var(--c-text2); }
 .c-legacy a { text-decoration: underline; }
 
 /* ---- login and setup pages ------------------------------------------- */
@@ -2250,6 +2236,27 @@ th[aria-sort="descending"] .c-th-sort { color: var(--c-text); }
   padding: 9px 12px;
   font-size: var(--c-fs-sm);
 }
+
+/* ---- a rule's action ----------------------------------------------------- */
+
+/* The action of a rule is its keyword, in the colour the FWL
+ * highlighter gives it, and an edge of that colour on the row. The
+ * word is always there: the colour is never the only signal. */
+[data-act] { --c-act: var(--c-act-other); }
+[data-act="allow"] { --c-act: var(--c-act-allow); }
+[data-act="drop"], [data-act="default"], [data-act="reject"] {
+  --c-act: var(--c-act-drop);
+}
+.c-act {
+  color: var(--c-act);
+  font-family: var(--c-mono);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.c-app .c-act-bar, .c-app tr.c-act-bar > td:first-child {
+  box-shadow: inset 3px 0 0 var(--c-act);
+}
+.c-app tr.c-act-bar { box-shadow: none; }
 
 /* ---- an ordered list of rules ------------------------------------------ */
 

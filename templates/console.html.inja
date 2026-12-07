@@ -116,7 +116,7 @@
     </div>
   </header>
   <div class="c-pending" role="status" data-live-show="pending"{% if not meta.console.pending.on %} hidden{% endif %}>
-    <span class="c-pill" data-state="warn">UNCONFIRMED</span>
+    <svg class="c-ic" aria-hidden="true"><use href="/assets/console/icons.svg#alert"/></svg><span class="c-word" data-state="warn">UNCONFIRMED</span>
     <span class="c-pending-text" data-live="pending">{{ meta.console.pending.text }}</span>
 {% if existsIn(meta.console.pending, "href") and meta.console.pending.href != "" %}
     <a class="c-pending-link" href="{{ meta.console.pending.href }}">details</a>
