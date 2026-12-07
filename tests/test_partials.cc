@@ -74,6 +74,8 @@ TEST(ConsoleLayout, RendersTheShellWithItsNavigationAndStatusBar) {
         "data-nav=\"Traffic \u203a Drops\"", "data-live=\"n_drops\">3/s<",
         "data-key=\"t\"", "<!--EINHEIT_BODY-->", "data-live=\"fd\">connected<",
         "/assets/console/console.css", "/assets/console/console.js",
+        // Pickers and long lists, on every console page.
+        "/assets/console/select.js",
         "name=\"csrf\" value=\"tok\"", "data-theme-toggle", "data-clock",
         "data-live-show=\"pending\" hidden", ">AB<"}) {
     EXPECT_NE(out->find(want), std::string::npos) << want;
@@ -155,8 +157,11 @@ TEST(ConsoleLayout, APendingChangeOffersItsActionsAndAPageItsScripts) {
   }
   EXPECT_EQ(out->find("data-live-show=\"pending\" hidden"),
             std::string::npos);
-  // The page's script comes after the layout's own.
+  // The page's script comes after the layout's own, and select.js
+  // after console.js, whose dialog and POST it leaves to it.
   EXPECT_LT(out->find("/assets/console/console.js"),
+            out->find("/assets/console/select.js"));
+  EXPECT_LT(out->find("/assets/console/select.js"),
             out->find("/brand/page.js"));
 }
 
