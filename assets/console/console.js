@@ -10,6 +10,8 @@
 //   [data-poll]              a region replaced by the fragment at that
 //                            URL every data-poll-ms. [data-pausable]
 //                            regions stop while the page is paused.
+//                            It raises `console:polled` when it has
+//                            been replaced.
 //   [data-plot-url]          a uPlot time series fed from that URL.
 //   [data-seg]               a segmented control that sets a query
 //                            parameter (the time range).
@@ -271,6 +273,10 @@
       self.el.innerHTML = html;
       restoreSelection(self.el);
       self.el.removeAttribute('data-stale');
+      // For what a page keeps about a region across its refreshes
+      // (select.js: the column a live table is sorted by).
+      self.el.dispatchEvent(new CustomEvent('console:polled',
+                                            { bubbles: true }));
     }).catch(function () {
       self.busy = false;
       self.el.setAttribute('data-stale', 'true');

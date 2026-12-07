@@ -23,6 +23,9 @@
 //                            they name and start collapsed, and
 //                            input[data-pick] in a row selects it,
 //                            shift-click selecting the range between.
+//                            With data-rows-keep="<name>" the column
+//                            it is sorted by survives the list being
+//                            re-fetched (a [data-poll] region).
 //   [data-rows-range]        a field that selects by name: "eth1-eth24,
 //                            eth30, vlan*".
 //
@@ -421,9 +424,13 @@
                                            sensitivity: 'base' });
   }
 
+  // The sort of a list that is re-fetched, by its data-rows-keep name.
+  var kept = {};
+
   function Rows(el) {
     var self = this;
     this.el = el;
+    this.keep = el.dataset.rowsKeep || '';
     this.body = el.tagName === 'TABLE' ? (el.tBodies[0] || el) : el;
     this.items = $$('tr[data-row], [data-item]', this.body);
     this.items.forEach(function (it, i) {
@@ -473,6 +480,15 @@
       b.addEventListener('click', function () { self.sortBy(th); });
     });
     el.addEventListener('click', function (e) { self.onClick(e); });
+    var was = this.keep ? kept[this.keep] : null;
+    if (was) {
+      var head = $$('th', el)[was.col];
+      if (head && head.dataset.sort) {
+        this.sort = was;
+        head.setAttribute('aria-sort',
+                          was.dir === 1 ? 'ascending' : 'descending');
+      }
+    }
     if (this.pager) {
       this.pager.addEventListener('click', function (e) {
         var b = e.target.closest('[data-page]');
@@ -500,6 +516,7 @@
     if (dir) {
       th.setAttribute('aria-sort', dir === 1 ? 'ascending' : 'descending');
     }
+    if (this.keep) kept[this.keep] = this.sort;
     this.page = 0;
     this.apply();
   };
@@ -723,6 +740,10 @@
           !openPicker.el.contains(e.target)) {
         openPicker.close(false);
       }
+    });
+    // A list that was re-fetched is a new list: wire it up again.
+    doc.addEventListener('console:polled', function (e) {
+      $$('[data-rows]', e.target).forEach(rows);
     });
     // A list that moves under an open picker would leave it floating.
     window.addEventListener('resize', function () {
