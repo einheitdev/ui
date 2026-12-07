@@ -1874,3 +1874,296 @@ body[data-dragging="true"], body[data-dragging="true"] * {
 .c-col > .c-panel { flex: 1 1 auto; }
 .c-file-tabs { border: 0; min-width: 0; overflow: hidden; }
 .c-file-tabs .c-tab { padding: 8px 10px; white-space: nowrap; }
+
+/* ---- choosing one of many: picker, long lists (select.js) -------------- */
+
+/* A searchable combobox for a list too long for tabs or a <select>:
+ * 30 zones, 48 ports, a few hundred VLAN sub-interfaces. */
+.c-picker { position: relative; display: inline-flex; min-width: 0; }
+.c-picker-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 9px;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--c-rs);
+  background: var(--c-bg);
+  font-family: var(--c-mono);
+  font-size: 12px;
+  cursor: pointer;
+}
+.c-picker-btn:focus-visible, .c-picker-btn[aria-expanded="true"] {
+  outline: 0;
+  border-color: var(--c-blue);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--c-blue) 28%, transparent);
+}
+.c-picker-label {
+  flex: none;
+  font-family: var(--c-sans);
+  font-size: 11px;
+  color: var(--c-muted);
+}
+.c-picker-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.c-picker-value[data-empty="true"] { color: var(--c-dim); }
+.c-picker-btn::after {
+  content: "\25BE";
+  flex: none;
+  margin-left: auto;
+  padding-left: 4px;
+  color: var(--c-muted);
+  font-size: 10px;
+}
+.c-fld .c-picker { display: flex; }
+.c-fld .c-picker-btn { width: 100%; height: 30px; }
+.c-picker-pop {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--c-panel);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--c-r);
+  box-shadow: var(--c-shadow);
+  overflow: hidden;
+}
+.c-picker-search {
+  flex: none;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-bottom: 1px solid var(--c-border);
+  background: var(--c-bg);
+  color: var(--c-text);
+  font-family: var(--c-mono);
+  font-size: 12px;
+}
+.c-picker-search:focus { outline: 0; }
+.c-picker-search::placeholder { color: var(--c-dim); }
+.c-picker-list { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 4px; }
+.c-picker-group {
+  padding: 6px 8px 3px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--c-dim);
+}
+.c-picker-opt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-family: var(--c-mono);
+  font-size: 12px;
+  cursor: pointer;
+}
+.c-picker-opt:hover { background: var(--c-hover); }
+.c-picker-opt[aria-selected="true"] { background: var(--c-panel2); }
+.c-picker-opt[data-current="true"] .c-picker-name { font-weight: 600; }
+.c-picker-name { flex: none; max-width: 55%; overflow: hidden;
+                 text-overflow: ellipsis; white-space: nowrap; }
+.c-picker-sub {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--c-muted);
+  font-size: 11px;
+}
+.c-picker-n {
+  flex: none;
+  margin-left: auto;
+  color: var(--c-dim);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.c-picker-none { padding: 10px 8px; font-size: 12px; color: var(--c-muted); }
+.c-picker-count {
+  flex: none;
+  padding: 5px 10px;
+  border-top: 1px solid var(--c-border);
+  font-family: var(--c-mono);
+  font-size: 10.5px;
+  color: var(--c-dim);
+}
+
+/* A column heading that sorts. */
+.c-th-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.c-app .c-th-sort { color: inherit; }
+.c-th-sort:hover { color: var(--c-text); }
+.c-th-sort::after { content: ""; width: 7px; flex: none; }
+th[aria-sort="ascending"] .c-th-sort::after { content: "\25B4"; }
+th[aria-sort="descending"] .c-th-sort::after { content: "\25BE"; }
+th[aria-sort="ascending"] .c-th-sort,
+th[aria-sort="descending"] .c-th-sort { color: var(--c-text); }
+
+/* Rows grouped under the row they belong to (a VLAN under its port). */
+.c-table tr[hidden], [data-item][hidden] { display: none; }
+.c-table tr[data-parent] td.c-indent { padding-left: 34px; }
+.c-table[data-sorted="true"] tr[data-parent] td.c-indent {
+  padding-left: 12px;
+}
+.c-twisty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-right: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--c-muted);
+  font-size: 9px;
+  line-height: 1;
+  vertical-align: middle;
+  cursor: pointer;
+}
+.c-twisty::before { content: "\25B8"; }
+.c-twisty[aria-expanded="true"]::before { content: "\25BE"; }
+.c-twisty:hover { background: var(--c-border); color: var(--c-text); }
+.c-twisty:disabled { visibility: hidden; }
+.c-twisty-none { display: inline-block; width: 20px; }
+.c-table td.c-check, .c-table th.c-check {
+  width: 30px;
+  padding-right: 0;
+  text-overflow: clip;
+}
+.c-table input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  vertical-align: middle;
+  accent-color: var(--c-blue);
+}
+.c-table tr[data-picked="true"] {
+  background: color-mix(in srgb, var(--c-blue) 10%, transparent);
+}
+.c-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.c-pager[hidden] { display: none; }
+
+/* The bar above a long list: its filter, what is selected, what can
+ * be done with the selection. */
+.c-listbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  flex: none;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--c-border);
+  font-family: var(--c-mono);
+  font-size: 11px;
+  color: var(--c-muted);
+}
+.c-listbar .c-input { flex: 1 1 150px; max-width: 260px; }
+.c-listbar [data-state="bad"] { color: var(--c-red-text); }
+.c-input:focus {
+  outline: 0;
+  border-color: var(--c-blue);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--c-blue) 28%, transparent);
+}
+.c-input[aria-invalid="true"] { border-color: var(--c-red); }
+.c-input-grow { flex: 1 1 160px; }
+
+/* A side list to choose from: the zones of a policy, with what each
+ * holds. Filterable, and it scrolls by itself. */
+.c-side { flex: 0 0 188px; }
+/* A panel as high as what it holds, beside one that takes the rest. */
+.c-col > .c-panel.c-panel-fit { flex: 0 1 auto; }
+.c-sidelist { margin: 0; padding: 4px; list-style: none; }
+.c-sidelist a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-family: var(--c-mono);
+  font-size: 12px;
+}
+.c-app .c-sidelist a { color: var(--c-text2); }
+.c-app .c-sidelist a:hover { text-decoration: none; background: var(--c-hover); }
+.c-app .c-sidelist a[aria-current="page"] {
+  background: var(--c-sel);
+  box-shadow: inset 3px 0 0 var(--c-red);
+  color: var(--c-text);
+}
+.c-sidelist .c-side-name {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.c-sidelist .c-side-n {
+  flex: none;
+  font-size: 11px;
+  color: var(--c-dim);
+  white-space: nowrap;
+}
+.c-sidelist .c-side-n[data-state="bad"] { color: var(--c-red-text); }
+.c-only-narrow { display: none; }
+@container page (max-width: 860px) {
+  .c-content .c-side { display: none; }
+  .c-only-narrow { display: inline-flex; }
+}
+@media (max-width: 900px) {
+  .c-toolbar .c-picker { flex: 1 1 140px; }
+  .c-toolbar .c-picker-btn { width: 100%; }
+}
+
+/* One entry typed into a table, and why a table cannot be written. */
+.c-entry-add, .c-entry-why { align-items: center; }
+.c-entry-add .c-input { flex: 1 1 170px; max-width: 280px; }
+.c-entry-note { flex: 1 1 100%; white-space: normal; line-height: 1.5; }
+.c-entry-note[data-state="bad"] { color: var(--c-red-text); }
+.c-entry-note[data-state="good"] { color: var(--c-green); }
+.c-entry-why {
+  background: var(--c-pending-bg);
+  color: var(--c-text);
+  font-family: var(--c-sans);
+  font-size: 12px;
+}
+.c-entry-why > span { flex: 1 1 240px; white-space: normal; line-height: 1.5; }
+.c-entry-why .c-ic { flex: none; color: var(--c-amber); }
+.c-app a.c-btn-sm { display: inline-flex; }
+/* One thing's facts and forms in the dock (an interface). */
+.c-detail { display: flex; flex-direction: column; gap: 10px;
+            padding: 10px 12px; }
+.c-detail .c-form-label { margin-top: 4px; padding-top: 10px;
+                          border-top: 1px solid var(--c-border); }
+.c-detail .c-hint { margin: 0; }
+.c-detail .c-banner-box { padding: 7px 10px; font-size: 12px; }
+.c-sidelist .c-sub { color: var(--c-dim); font-size: 11px; }

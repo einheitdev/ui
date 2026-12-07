@@ -49,6 +49,7 @@
   <script src="/assets/htmx-ext-ws.js" defer></script>
 {% endif %}
   <script src="/assets/console/console.js" defer></script>
+  <script src="/assets/console/select.js" defer></script>
 {% if existsIn(meta, "scripts") %}
 {% for src in meta.scripts %}
   <script src="{{ src }}" defer></script>
