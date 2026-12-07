@@ -193,7 +193,7 @@
   Picker.prototype.place = function () {
     var r = this.button.getBoundingClientRect();
     var vw = window.innerWidth, vh = window.innerHeight;
-    var width = Math.min(Math.max(r.width, 300), vw - 16);
+    var width = Math.min(Math.max(r.width, 420), vw - 16);
     var left = Math.max(8, Math.min(r.left, vw - width - 8));
     var below = vh - r.bottom - 12;
     var above = r.top - 12;
@@ -258,7 +258,12 @@
         opt.appendChild(dot);
       }
       opt.appendChild(make('span', 'c-picker-name', o.label));
-      if (o.sub) opt.appendChild(make('span', 'c-picker-sub', o.sub));
+      if (o.sub) {
+        var sub = make('span', 'c-picker-sub', o.sub);
+        // What is shortened here is whole in the tip.
+        if (o.keys) sub.title = o.keys;
+        opt.appendChild(sub);
+      }
       if (o.note) {
         var note = make('span', 'c-picker-note', o.note);
         if (o.note_state) note.dataset.state = o.note_state;

@@ -2270,7 +2270,7 @@ th[aria-sort="descending"] .c-th-sort { color: var(--c-text); }
   width: 100%;
   font-family: var(--c-mono);
   font-size: var(--c-fs-sm);
-  --c-rule-grip: 34px;
+  --c-rule-grip: 42px;
   --c-rule-tools: 48px;
   --c-rule-cols: var(--c-rule-grip) 44px 104px 68px minmax(0, 6fr)
                  minmax(0, 6fr) minmax(0, 4fr) minmax(0, 5fr) 80px 60px
@@ -2330,7 +2330,7 @@ th[aria-sort="descending"] .c-th-sort { color: var(--c-text); }
   background: color-mix(in srgb, var(--c-blue) 10%, var(--c-panel));
 }
 .c-rule:focus-visible { outline-offset: -2px; }
-.c-rule-grip { grid-area: grip; padding-right: 0; padding-left: 10px; }
+.c-rule-grip { grid-area: grip; padding-right: 0; padding-left: 12px; }
 .c-rules td.c-rule-grip { padding-top: 9px; padding-bottom: 0; }
 .c-rule-n { grid-area: n; color: var(--c-dim); }
 .c-rules .c-rule-n, .c-rules .c-rule-hits, .c-rules .c-rule-line {
@@ -2817,3 +2817,22 @@ th[aria-sort="descending"] .c-th-sort { color: var(--c-text); }
  * top and the foot that stays at the bottom. */
 .c-scroll { scroll-padding-top: var(--c-th-h); }
 .c-scroll:has(> .c-foot-sticky) { scroll-padding-bottom: 56px; }
+/* Panels one under the other in a column are never squeezed to a
+ * sliver: each keeps its title and three rows, and the column scrolls. */
+.c-col { overflow-y: auto; }
+.c-col > .c-panel { min-height: 126px; }
+/* A page that is one panel keeps the height it has, in a narrow
+ * window too: the cap is for panels stacked under each other. */
+@container page (max-width: 860px) {
+  .c-content .c-row-fill:has(> .c-panel:only-child) {
+    flex: 1 1 0;
+    min-height: 260px;
+  }
+  .c-content .c-row-fill > .c-panel:only-child {
+    flex: 1 1 0;
+    height: auto;
+    max-height: none;
+  }
+}
+/* A plot's legend says all of its numbers: it wraps. */
+.c-plot-legend { flex-wrap: wrap; row-gap: 2px; overflow: visible; }
