@@ -2836,3 +2836,14 @@ th[aria-sort="descending"] .c-th-sort { color: var(--c-text); }
 }
 /* A plot's legend says all of its numbers: it wraps. */
 .c-plot-legend { flex-wrap: wrap; row-gap: 2px; overflow: visible; }
+/* One line of a sentence that has more: the rest is behind "more". */
+.c-clamp1 {
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.c-entry-why > .c-clamp1 { flex: 1 1 0; white-space: nowrap; }
+/* A state's dot before the word that says it (a link that is up). */
+.c-dot-lead { display: inline-block; margin-right: 7px; vertical-align: 1px; }
