@@ -2564,3 +2564,256 @@ th[aria-sort="descending"] .c-th-sort { color: var(--c-text); }
   .c-panel-head { white-space: normal; }
   .c-panel-tools { display: none; }
 }
+
+/* ---- icon buttons, their tips, and what is behind an "i" -------- */
+
+/* A button that is its icon: a repeated action of a row, an action of
+ * a toolbar. It has an aria-label, and console.js shows that label
+ * (and the shortcut, data-keys) beside it on hover and on focus. */
+.c-ibtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--c-rs);
+  background: transparent;
+  color: var(--c-muted);
+  cursor: pointer;
+}
+.c-app a.c-ibtn { color: var(--c-muted); }
+.c-ibtn:hover, .c-app a.c-ibtn:hover {
+  background: var(--c-panel2);
+  color: var(--c-text);
+  text-decoration: none;
+}
+.c-ibtn[disabled] { opacity: 0.3; cursor: not-allowed; }
+.c-ibtn[aria-pressed="true"] {
+  background: var(--c-panel2);
+  color: var(--c-text);
+}
+.c-ibtn-danger:hover, .c-app a.c-ibtn-danger:hover {
+  color: var(--c-red-text);
+}
+.c-ibtn-line { border-color: var(--c-border-strong); color: var(--c-text); }
+@media (pointer: coarse), (max-width: 640px) {
+  .c-ibtn { width: var(--c-touch); height: var(--c-touch); }
+}
+.c-tip {
+  position: fixed;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 5px 9px;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--c-rs);
+  background: var(--c-solid-bg);
+  color: var(--c-solid-fg);
+  font-family: var(--c-sans);
+  font-size: var(--c-fs-xs);
+  font-weight: 500;
+  box-shadow: var(--c-shadow);
+  pointer-events: none;
+}
+.c-tip[hidden] { display: none; }
+.c-tip kbd {
+  padding: 0 5px;
+  border: 1px solid color-mix(in srgb, var(--c-solid-fg) 35%, transparent);
+  border-radius: 4px;
+  font-family: var(--c-mono);
+  font-size: var(--c-fs-2xs);
+}
+/* The "i" beside a label: what was a sentence on the page is behind
+ * it, in a popover that opens on click, Enter or Space and closes on
+ * Esc or a click elsewhere. */
+.c-info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--c-dim);
+  cursor: pointer;
+}
+.c-info:hover, .c-info[aria-expanded="true"] {
+  background: var(--c-panel2);
+  color: var(--c-text);
+}
+.c-info-more {
+  width: auto;
+  padding: 0 6px;
+  border-radius: var(--c-rs);
+  font-family: var(--c-sans);
+  font-size: var(--c-fs-xs);
+  text-decoration: underline;
+  color: inherit;
+}
+@media (pointer: coarse), (max-width: 640px) {
+  .c-info { width: 32px; height: 32px; }
+}
+.c-pop {
+  position: fixed;
+  inset: auto;
+  width: max-content;
+  max-width: min(420px, calc(100vw - 16px));
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--c-r);
+  background: var(--c-panel);
+  color: var(--c-text2);
+  font-family: var(--c-sans);
+  font-size: var(--c-fs-xs);
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: normal;
+  text-align: left;
+  box-shadow: var(--c-shadow);
+}
+.c-pop p { margin: 0 0 8px; }
+.c-pop p:last-child { margin-bottom: 0; }
+.c-pop code, .c-pop .c-inline-code { overflow-wrap: anywhere; }
+/* A table whose every cell is read in full: cells wrap, nothing ends
+ * in an ellipsis. For a short table of long things (what uses a table,
+ * a statement beside its place). */
+.c-table.c-table-wrap, .c-panel-body > .c-table.c-table-wrap {
+  table-layout: auto;
+  min-width: 0;
+}
+.c-table.c-table-wrap td {
+  height: auto;
+  padding-top: 9px;
+  padding-bottom: 9px;
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+  line-height: 20px;
+}
+.c-table.c-table-wrap td.c-nowrap { white-space: nowrap; }
+.c-table.c-table-wrap code { white-space: pre-wrap; }
+
+/* ---- a list over what is open in it -------- */
+
+/* A panel that is a list to choose from, over the thing chosen: as
+ * high as its rows, to a point, and it scrolls from there. */
+.c-panel.c-panel-cap { max-height: 38vh; }
+/* Buttons in a panel's title bar, at its far end. */
+.c-panel-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  margin-left: auto;
+}
+.c-panel-tools + .c-panel-actions { margin-left: 0; }
+.c-head-error { padding: 3px 8px; font-weight: 400; white-space: normal; }
+/* A second title inside a panel: what the table under it lists. */
+.c-panel-sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  min-height: var(--c-th-h);
+  padding: 0 var(--c-pad);
+  border-top: 1px solid var(--c-border);
+  font-size: var(--c-fs-sm);
+  font-weight: 600;
+  color: var(--c-text2);
+}
+.c-panel-sub .c-ic { color: var(--c-muted); }
+.c-hint.c-pad { margin: 0; padding: var(--c-pad-y) var(--c-pad); }
+.c-word-ic { display: inline-flex; align-items: center; gap: 5px; }
+/* Two panels abreast where there is room for both to be read, one
+ * under the other where there is not. */
+@container page (max-width: 1100px) {
+  .c-content .c-row-two { flex: none; flex-direction: column; }
+  .c-content .c-row-two > .c-panel { flex: none; max-height: none; }
+  .c-content .c-row-two > .c-panel:has(.c-stack) {
+    height: 64vh;
+    min-height: 320px;
+  }
+}
+
+/* ---- an editor's bar and foot -------- */
+
+/* What an editor can do, as buttons over its text: one row, which
+ * scrolls sideways on a phone with the first button (Save) in place. */
+.c-edbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding: 6px var(--c-pad);
+  border-bottom: 1px solid var(--c-border);
+  overflow-x: auto;
+}
+.c-edbar > .c-btn:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--c-panel);
+}
+.c-edbar > .c-btn.c-btn-solid:first-child { background: var(--c-solid-bg); }
+.c-edbar-sep {
+  flex: none;
+  width: 1px;
+  height: 20px;
+  margin: 0 6px;
+  background: var(--c-border);
+}
+.c-edbar .c-info { margin-left: auto; }
+.c-edfoot { align-items: center; gap: 18px; padding-top: 6px;
+            padding-bottom: 6px; }
+.c-app .c-edfoot a { color: var(--c-muted); }
+.c-app .c-edfoot a[data-state="bad"] { color: var(--c-red-text); }
+.c-app .c-edfoot a[data-state="good"] { color: var(--c-green); }
+.c-edfoot-state { margin-left: auto; }
+.c-form-actions.c-pad { padding: var(--c-pad-y) var(--c-pad); }
+
+.c-pop:popover-open { display: block; }
+.c-legacy .c-default-line { padding-left: var(--c-pad); }
+.c-legacy .cell-dim .c-info-more, .c-hint .c-info-more { height: auto; }
+/* A banner is one line. One that has more to say ends in "more"
+ * (console.js), which opens it; nothing of it is taken away. */
+.c-banner-box { display: flex; align-items: flex-start; gap: 10px; }
+.c-banner-box > .c-banner-text { flex: 1 1 0; min-width: 0; }
+.c-banner-box[data-clamped="true"] > .c-banner-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.c-banner-box > .c-info-more { flex: none; height: auto; }
+/* One cell of a table that wraps instead of being cut. */
+.c-table td.c-wrap {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 20px;
+}
+.c-list.c-list-bleed { margin: 8px calc(-1 * var(--c-pad)) 0; }
+/* Behind a column of checkboxes the name is the first column: it
+ * stays too. */
+.c-table td.c-check + td, .c-table th.c-check + th {
+  position: sticky;
+  left: 38px;
+  background: inherit;
+}
+.c-table th.c-check + th { z-index: 2; background: var(--c-panel); }
+/* What scrolls into view stops clear of the heading that stays at the
+ * top and the foot that stays at the bottom. */
+.c-scroll { scroll-padding-top: var(--c-th-h); }
+.c-scroll:has(> .c-foot-sticky) { scroll-padding-bottom: 56px; }

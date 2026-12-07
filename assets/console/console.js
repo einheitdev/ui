@@ -885,8 +885,20 @@
     if (described.length) {
       dlg.setAttribute('aria-describedby', described.join(' '));
     }
+    // Every button leads with its icon: what it does, before its words.
+    function lead(btn, name) {
+      var NS = 'http://www.w3.org/2000/svg';
+      var svg = doc.createElementNS(NS, 'svg');
+      svg.setAttribute('class', 'c-ic c-ic-13');
+      svg.setAttribute('aria-hidden', 'true');
+      var use = doc.createElementNS(NS, 'use');
+      use.setAttribute('href', '/assets/console/icons.svg#' + name);
+      svg.appendChild(use);
+      btn.insertBefore(svg, btn.firstChild);
+    }
     var actions = make('div', 'c-dialog-actions');
     var cancel = make('button', 'c-btn', opts.cancel || 'Cancel');
+    lead(cancel, 'close');
     cancel.type = 'button';
     cancel.dataset.dialog = 'cancel';
     actions.appendChild(cancel);
@@ -900,6 +912,8 @@
     var ok = make('button', 'c-btn c-btn-solid', opts.ok || 'Continue');
     ok.type = 'submit';
     ok.dataset.dialog = 'ok';
+    lead(ok, opts.kind === 'danger' ? 'trash'
+        : (opts.kind === 'immediate' ? 'bolt' : 'check'));
     actions.appendChild(ok);
     form.appendChild(actions);
     dlg.appendChild(form);
@@ -1109,6 +1123,150 @@
     });
   });
 
+  // ---- tips and popovers ---------------------------------------------------
+
+  // A button that is only an icon says what it is: its aria-label,
+  // and its shortcut (data-keys), beside it while the pointer is over
+  // it or the focus is on it. The console's own, not the browser's
+  // `title`: that one never shows for a keyboard.
+  var tip = null;
+  var tipFor = null;
+
+  function tipTarget(node) {
+    var el = node && node.closest ? node.closest('[data-tip]') : null;
+    return el && !el.disabled ? el : null;
+  }
+
+  function showTip(el) {
+    var text = el.dataset.tip || el.getAttribute('aria-label') || '';
+    if (!text) return;
+    if (!tip) {
+      tip = make('div', 'c-tip');
+      tip.setAttribute('role', 'tooltip');
+      tip.id = 'c-tip';
+      tip.hidden = true;
+      (doc.querySelector('.c-app, .c-auth') || doc.body).appendChild(tip);
+    }
+    // Inside an open dialog the tip must be in the dialog's layer.
+    var host = el.closest('dialog[open]') ||
+               doc.querySelector('.c-app, .c-auth') || doc.body;
+    if (tip.parentNode !== host) host.appendChild(tip);
+    tip.textContent = '';
+    tip.appendChild(make('span', '', text));
+    if (el.dataset.keys) tip.appendChild(make('kbd', '', el.dataset.keys));
+    tip.hidden = false;
+    tipFor = el;
+    var r = el.getBoundingClientRect();
+    var t = tip.getBoundingClientRect();
+    var left = Math.max(8, Math.min(r.left + r.width / 2 - t.width / 2,
+                                    window.innerWidth - t.width - 8));
+    var top = r.bottom + 6;
+    if (top + t.height > window.innerHeight - 8) top = r.top - t.height - 6;
+    tip.style.left = left + 'px';
+    tip.style.top = top + 'px';
+  }
+
+  function hideTip() {
+    if (tip) tip.hidden = true;
+    tipFor = null;
+  }
+
+  function initTips() {
+    doc.addEventListener('mouseover', function (e) {
+      var el = tipTarget(e.target);
+      if (el && el !== tipFor) showTip(el);
+      if (!el && tipFor && !tipFor.matches(':focus-visible')) hideTip();
+    });
+    doc.addEventListener('focusin', function (e) {
+      var el = tipTarget(e.target);
+      if (el && el.matches(':focus-visible')) { showTip(el); } else {
+        hideTip();
+      }
+    });
+    doc.addEventListener('focusout', hideTip);
+    doc.addEventListener('mousedown', hideTip, true);
+    doc.addEventListener('scroll', hideTip, true);
+    doc.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') hideTip();
+    }, true);
+  }
+
+  // What is behind an "i": <button class="c-info" popovertarget="id">
+  // and <div class="c-pop" id="id" popover>. The browser opens and
+  // closes it (a click, Enter, Space; Esc, a click elsewhere); this
+  // puts it under its button and says on the button that it is open.
+  function initPopovers() {
+    doc.addEventListener('toggle', function (e) {
+      var pop = e.target;
+      if (!pop.classList || !pop.classList.contains('c-pop')) return;
+      var btn = $('[popovertarget="' + CSS.escape(pop.id) + '"]');
+      var open = e.newState === 'open';
+      if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (!open || !btn) return;
+      var r = btn.getBoundingClientRect();
+      var p = pop.getBoundingClientRect();
+      var left = Math.max(
+          8, Math.min(r.left, window.innerWidth - p.width - 8));
+      var top = r.bottom + 6;
+      if (top + p.height > window.innerHeight - 8) {
+        top = Math.max(8, r.top - p.height - 6);
+      }
+      pop.style.left = left + 'px';
+      pop.style.top = top + 'px';
+    }, true);
+  }
+
+  // A banner says its first line, and "more" opens the rest: a
+  // warning stays where it is seen without being a paragraph. Which
+  // banners are open survives the page area being re-fetched.
+  var openBanners = {};
+
+  function clampBanner(box) {
+    var text = $('.c-banner-text', box);
+    if (!text) {
+      text = make('span', 'c-banner-text');
+      while (box.firstChild) text.appendChild(box.firstChild);
+      box.appendChild(text);
+    }
+    var key = box.id || text.textContent.slice(0, 40);
+    var btn = $('.c-info-more', box);
+    if (!openBanners[key]) box.dataset.clamped = 'true';
+    var cut = text.scrollWidth > text.clientWidth + 1;
+    if (!cut && !openBanners[key]) {
+      // It fits: there is nothing more to open.
+      delete box.dataset.clamped;
+      if (btn) btn.remove();
+      return;
+    }
+    if (btn) return;
+    btn = make('button', 'c-info c-info-more', openBanners[key] ? 'less'
+                                                               : 'more');
+    btn.type = 'button';
+    btn.setAttribute('aria-expanded', openBanners[key] ? 'true' : 'false');
+    btn.addEventListener('click', function () {
+      openBanners[key] = !openBanners[key];
+      if (openBanners[key]) { delete box.dataset.clamped; } else {
+        box.dataset.clamped = 'true';
+      }
+      btn.textContent = openBanners[key] ? 'less' : 'more';
+      btn.setAttribute('aria-expanded', openBanners[key] ? 'true' : 'false');
+    });
+    box.appendChild(btn);
+  }
+
+  function initBanners() {
+    var page = $('.c-main');
+    if (!page) return;
+    var again = null;
+    function all() { $$('.c-banner-box', page).forEach(clampBanner); }
+    all();
+    new MutationObserver(function () {
+      clearTimeout(again);
+      again = setTimeout(all, 50);
+    }).observe(page, { childList: true, subtree: true });
+    window.addEventListener('resize', all);
+  }
+
   // ---- keyboard -----------------------------------------------------------
 
   var gAt = 0;
@@ -1236,6 +1394,9 @@
     initClock();
     initPolls();
     initPlots();
+    initTips();
+    initPopovers();
+    initBanners();
     doc.addEventListener('keydown', onKey);
     doc.addEventListener('click', onClick);
     doc.addEventListener('submit', function (e) {
