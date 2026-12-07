@@ -414,8 +414,12 @@
     row.setAttribute('aria-selected', 'true');
     t.dataset.selected = row.dataset.row;
     row.scrollIntoView({ block: 'nearest' });
-    // For a page with something of its own to do with a selection.
-    row.dispatchEvent(new CustomEvent('console:row', { bubbles: true }));
+    // For a page with something of its own to do with a selection:
+    // `open` says the row was asked for (a click, Enter), not passed
+    // over (j and k).
+    row.dispatchEvent(new CustomEvent('console:row', {
+      bubbles: true, detail: { open: Boolean(open) },
+    }));
     if (open) openInspector(t, row);
   }
 
@@ -995,6 +999,45 @@
     });
   }
 
+  // ---- sheets -------------------------------------------------------------
+
+  // A sheet is a <dialog class="c-sheet"> in the page: a form that
+  // comes in from the right over the content (the whole screen on a
+  // phone) instead of taking a column of it. showModal() keeps the
+  // focus inside it and closes it on Esc; closing gives the focus back
+  // to what opened it. [data-sheet-open="<id>"] opens one,
+  // [data-sheet-close] inside one closes it, and so does a click on
+  // the dimmed page.
+  var sheetOpeners = new WeakMap();
+
+  function openSheet(sheet, opener) {
+    if (!sheet || sheet.open) return;
+    sheetOpeners.set(sheet, opener || doc.activeElement);
+    if (!sheet.dataset.sheetWired) {
+      sheet.dataset.sheetWired = 'true';
+      sheet.addEventListener('mousedown', function (e) {
+        if (e.target === sheet) sheet.close();
+      });
+      sheet.addEventListener('close', function () {
+        var back = sheetOpeners.get(sheet);
+        sheetOpeners.delete(sheet);
+        if (back && back.focus && doc.contains(back)) back.focus();
+        sheet.dispatchEvent(new CustomEvent('console:sheet-closed', {
+          bubbles: true,
+        }));
+      });
+    }
+    sheet.showModal();
+    // The first thing to fill in, not the button that closes it.
+    var first = $('[data-sheet-focus]:not([hidden])', sheet) ||
+                $('select, input:not([type="hidden"]), textarea', sheet);
+    if (first && first.offsetParent !== null) first.focus();
+  }
+
+  function closeSheet(sheet) {
+    if (sheet && sheet.open) sheet.close();
+  }
+
   // What an element's data-confirm* attributes ask.
   function confirmOf(el) {
     return {
@@ -1115,7 +1158,7 @@
     } else if (e.key === 'Enter') {
       var t = keyTable();
       var row = t && selectedRow(t);
-      if (row) { e.preventDefault(); openInspector(t, row); }
+      if (row) { e.preventDefault(); selectRow(row, true); }
     } else if (e.key === ' ' && $('[data-pause]')) {
       e.preventDefault();
       setPaused(!paused);
@@ -1164,8 +1207,23 @@
       return;
     }
     if (t.closest('[data-inspector-close]')) { closeInspector(); return; }
+    var sheetOpen = t.closest('[data-sheet-open]');
+    if (sheetOpen) {
+      openSheet(doc.getElementById(sheetOpen.dataset.sheetOpen), sheetOpen);
+      return;
+    }
+    var sheetClose = t.closest('[data-sheet-close]');
+    if (sheetClose) { closeSheet(sheetClose.closest('dialog')); return; }
     var row = t.closest('tr[data-row]');
-    if (row && row.closest('[data-keys]')) selectRow(row, true);
+    if (!row || !row.closest('[data-keys]')) return;
+    // A control that says so keeps its click to itself, and text
+    // being marked in a row is not a click on the row.
+    if (t.closest('[data-own-click]')) return;
+    var marked = window.getSelection ? window.getSelection() : null;
+    if (marked && !marked.isCollapsed && marked.containsNode(row, true)) {
+      return;
+    }
+    selectRow(row, true);
   }
 
   function init() {
@@ -1187,7 +1245,8 @@
       }
     });
     // For a page's own script: the same POST, and the theme's colours.
-    window.Console = { postJson: postJson, cssVar: cssVar, ask: ask };
+    window.Console = { postJson: postJson, cssVar: cssVar, ask: ask,
+                       openSheet: openSheet, closeSheet: closeSheet };
     // For the end-to-end test: the page finished wiring itself up.
     root.dataset.consoleReady = 'true';
   }

@@ -2250,3 +2250,310 @@ th[aria-sort="descending"] .c-th-sort { color: var(--c-text); }
   padding: 9px 12px;
   font-size: var(--c-fs-sm);
 }
+
+/* ---- an ordered list of rules ------------------------------------------ */
+
+/* Every rule is read in full: a cell wraps, a statement the columns
+ * do not hold spans them and wraps, and the note has a line of its own
+ * under the rule. Nothing here ends in an ellipsis. It is a table to a
+ * screen reader (the roles are in the markup) and a grid to the eye,
+ * so that below 640 px the same row is a card. */
+.c-rules {
+  display: block;
+  width: 100%;
+  font-family: var(--c-mono);
+  font-size: var(--c-fs-sm);
+  --c-rule-grip: 34px;
+  --c-rule-tools: 48px;
+  --c-rule-cols: var(--c-rule-grip) 44px 104px 68px minmax(0, 6fr)
+                 minmax(0, 6fr) minmax(0, 4fr) minmax(0, 5fr) 80px 60px
+                 var(--c-rule-tools);
+}
+.c-rules .c-rule-act { overflow-wrap: normal; }
+.c-rules[data-reorder="false"] { --c-rule-grip: 8px; }
+.c-rules thead, .c-rules tbody { display: block; }
+.c-rules tr {
+  display: grid;
+  grid-template-columns: var(--c-rule-cols);
+  grid-template-areas:
+    "grip n act proto src dst port limit hits line tools"
+    "grip . note note note note note note note note tools";
+  align-items: start;
+}
+.c-rules th, .c-rules td {
+  display: block;
+  min-width: 0;
+  padding: 10px var(--c-cell-pad);
+  line-height: 20px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.c-rules thead {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--c-panel);
+  box-shadow: inset 0 -1px 0 var(--c-border);
+}
+.c-rules th {
+  padding-top: 6px;
+  padding-bottom: 6px;
+  font-family: var(--c-sans);
+  font-size: var(--c-fs-2xs);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--c-dim);
+}
+.c-rule {
+  border-bottom: 1px solid var(--c-row);
+  background: var(--c-panel);
+  box-shadow: inset 3px 0 0 var(--c-act);
+  cursor: pointer;
+}
+.c-rule:hover { background: var(--c-hover); }
+/* Selected is the row's ground and a ring: the edge stays the
+ * action's. */
+.c-rule[aria-selected="true"], .c-rule[aria-selected="true"]:hover {
+  background: var(--c-sel);
+  box-shadow: inset 3px 0 0 var(--c-act),
+              inset 0 0 0 1px var(--c-border-strong);
+}
+.c-rule[data-moved="true"], .c-rule[data-moved="true"] td {
+  background: color-mix(in srgb, var(--c-blue) 10%, var(--c-panel));
+}
+.c-rule:focus-visible { outline-offset: -2px; }
+.c-rule-grip { grid-area: grip; padding-right: 0; padding-left: 10px; }
+.c-rules td.c-rule-grip { padding-top: 9px; padding-bottom: 0; }
+.c-rule-n { grid-area: n; color: var(--c-dim); }
+.c-rules .c-rule-n, .c-rules .c-rule-hits, .c-rules .c-rule-line {
+  text-align: right;
+}
+.c-rule-act { grid-area: act; }
+.c-rule-proto { grid-area: proto; }
+.c-rule-src { grid-area: src; }
+.c-rule-dst { grid-area: dst; }
+.c-rule-port { grid-area: port; }
+.c-rule-limit { grid-area: limit; }
+.c-rule-hits { grid-area: hits; }
+.c-rule-line { grid-area: line; color: var(--c-dim); }
+/* A statement the form does not hold: the FWL itself, across the
+ * columns it has no parts for. */
+.c-rule-raw { grid-column: proto / limit; grid-row: 1; }
+.c-rule-raw code {
+  font-family: var(--c-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.c-rules td.c-rule-note {
+  grid-area: note;
+  padding-top: 0;
+  color: var(--c-muted);
+  font-family: var(--c-sans);
+}
+.c-rule-note:empty { display: none; }
+.c-rule-note .c-rule-counter { font-family: var(--c-mono); }
+/* One line that says the whole rule, for the card. */
+.c-rules .c-rule-sum {
+  display: none;
+  grid-area: sum;
+  white-space: pre-wrap;
+}
+.c-rule-sum .c-rule-arrow { color: var(--c-dim); padding: 0 2px; }
+.c-rules td.c-rule-tools {
+  grid-area: tools;
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 4px 8px 4px 0;
+}
+.c-rules .c-ibtn[data-move] { display: none; }
+/* Where there is no drag and no Alt key, a rule moves by its buttons. */
+@media (pointer: coarse) {
+  .c-rules .c-ibtn[data-move] { display: inline-flex; }
+  .c-rules { --c-rule-tools: 136px; }
+  .c-rules td.c-rule-tools { padding-top: 0; padding-bottom: 0; }
+}
+/* Beside a panel's title: what the thing it shows is made of. */
+.c-zone-facts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  min-width: 0;
+  font-family: var(--c-mono);
+  font-size: var(--c-fs-xs);
+  font-weight: 400;
+  color: var(--c-muted);
+}
+.c-zone-facts .c-bad { color: var(--c-red-text); }
+.c-rules-error { flex: none; margin: var(--c-pad-y) var(--c-pad); }
+.c-col-tight { gap: 8px; }
+.c-sheet .c-col > p { margin: 0; }
+/* What ends a list of rules: one more. */
+.c-rules-add {
+  display: flex;
+  flex: none;
+  padding: var(--c-pad-y) var(--c-pad);
+}
+
+@container page (max-width: 640px) {
+  .c-rules thead { display: none; }
+  .c-rules tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px;
+  }
+  .c-rules .c-rule {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "n act . tools"
+      "sum sum sum sum"
+      "note note note note"
+      "line hits hits hits";
+    align-items: center;
+    padding: 4px 6px 8px 12px;
+    border: 1px solid var(--c-border);
+    border-radius: var(--c-r);
+    box-shadow: inset 3px 0 0 var(--c-act);
+  }
+  .c-rules .c-rule[aria-selected="true"] {
+    border-color: var(--c-border-strong);
+    box-shadow: inset 3px 0 0 var(--c-act);
+  }
+  .c-rules .c-rule td { padding: 2px 4px; }
+  .c-rules .c-rule .c-rule-grip, .c-rules .c-rule .c-rule-proto,
+  .c-rules .c-rule .c-rule-src, .c-rules .c-rule .c-rule-dst,
+  .c-rules .c-rule .c-rule-port, .c-rules .c-rule .c-rule-limit {
+    display: none;
+  }
+  .c-rules .c-rule .c-rule-sum { display: block; }
+  .c-rules .c-rule .c-rule-raw { grid-area: sum; }
+  .c-rules .c-rule .c-rule-n { text-align: left; min-width: 22px; }
+  .c-rules .c-rule td.c-rule-tools { padding: 0; }
+  .c-rules .c-rule .c-ibtn {
+    width: var(--c-touch);
+    height: var(--c-touch);
+  }
+  .c-rules .c-rule .c-ibtn[data-move] { display: inline-flex; }
+  .c-rules .c-rule .c-rule-line, .c-rules .c-rule .c-rule-hits {
+    text-align: left;
+    font-size: var(--c-fs-xs);
+    color: var(--c-dim);
+  }
+  .c-rules .c-rule .c-rule-line::before { content: "line "; }
+  .c-rules .c-rule .c-rule-hits:not(:empty)::before { content: "hits "; }
+  .c-rules .c-rule .c-rule-hits:empty { display: none; }
+  .c-rules-add .c-btn { flex: 1 1 auto; justify-content: center; }
+}
+
+/* ---- sheet ------------------------------------------------------------- */
+
+/* A form that comes in from the right, over the page instead of
+ * beside it: a modal <dialog>, so focus stays in it and Esc closes
+ * it (console.js gives the focus back). On a phone it is the screen. */
+.c-sheet {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(460px, 100vw);
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--c-border-strong);
+  background: var(--c-panel);
+  color: var(--c-text);
+  font-family: var(--c-sans);
+  font-size: var(--c-fs);
+  line-height: var(--c-lh);
+  box-shadow: -18px 0 48px rgb(0 0 0 / 35%);
+}
+.c-sheet[open] { display: flex; flex-direction: column; }
+.c-sheet::backdrop { background: rgb(0 0 0 / 45%); }
+.c-sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  min-height: var(--c-toolbar-h);
+  padding: 0 8px 0 var(--c-pad);
+  border-bottom: 1px solid var(--c-border);
+}
+.c-sheet-title {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--c-fs-lg);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.c-sheet-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--c-touch);
+  height: var(--c-touch);
+  padding: 0;
+  border: 0;
+  border-radius: var(--c-rs);
+  background: transparent;
+  color: var(--c-muted);
+  cursor: pointer;
+}
+.c-sheet-close:hover { background: var(--c-panel2); color: var(--c-text); }
+.c-sheet-form {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0;
+}
+.c-sheet-body { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.c-sheet-body > .c-form, .c-sheet-body.c-form { gap: var(--c-gap); }
+.c-sheet-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: none;
+  padding: var(--c-pad-y) var(--c-pad);
+  border-top: 1px solid var(--c-border);
+  background: var(--c-panel);
+}
+.c-sheet-foot .c-btn-solid { margin-right: auto; }
+.c-sheet-foot [hidden] { display: none; }
+@media (max-width: 640px) {
+  .c-sheet { width: 100vw; border-left: 0; }
+  .c-sheet .c-fld { flex-basis: 100%; }
+}
+
+/* ---- a phone, and a finger --------------------------------------------- */
+
+/* Where the window is a phone's, a control is what a finger can hit,
+ * and a field's text is 16 px so that the browser does not zoom into
+ * it. The same tokens, other values. */
+@media (max-width: 640px) {
+  :root {
+    --c-ctl-h: 40px;
+    --c-row-h: 42px;
+    --c-pad: 12px;
+    --c-gap: 12px;
+  }
+  .c-fld input, .c-fld select, .c-select, .c-input, .c-picker-search,
+  .c-cmd input, .c-dialog-input textarea, .c-field input {
+    font-size: 16px;
+  }
+  .c-app .c-btn-sm { min-height: 34px; }
+  .c-cmd-box { height: 36px; }
+  .c-top { gap: 8px; }
+  .c-toolbar-right { flex-wrap: wrap; }
+  /* The status bar says what is wrong and what time it is. */
+  .c-status { gap: 12px; }
+  .c-status .c-status-item:not(:first-child):not([data-clock]) {
+    display: none;
+  }
+  .c-panel-head { white-space: normal; }
+  .c-panel-tools { display: none; }
+}

@@ -5,12 +5,14 @@
 // markup asks for, by attribute:
 //
 //   [data-picker]            a searchable combobox. data-options holds
-//                            [{value, label, sub, keys, state, count,
-//                            group}]; it filters on every word typed
-//                            (label, sub and keys: a description, an
-//                            address, a VLAN id), is driven from the
-//                            keyboard, shows a state dot and a count,
-//                            and lists what was chosen last first.
+//                            [{value, label, sub, keys, state, note,
+//                            note_state, note_title, count, group}];
+//                            it filters on every word typed (label,
+//                            sub and keys: a description, an address,
+//                            a VLAN id), is driven from the keyboard,
+//                            shows a state dot, a note (a rate, say)
+//                            and a count, and lists what was chosen
+//                            last first.
 //                            The choice goes into its hidden input
 //                            (a `change` event) and, with data-go, to
 //                            that URL with {value} filled in.
@@ -257,6 +259,12 @@
       }
       opt.appendChild(make('span', 'c-picker-name', o.label));
       if (o.sub) opt.appendChild(make('span', 'c-picker-sub', o.sub));
+      if (o.note) {
+        var note = make('span', 'c-picker-note', o.note);
+        if (o.note_state) note.dataset.state = o.note_state;
+        if (o.note_title) note.title = o.note_title;
+        opt.appendChild(note);
+      }
       if (o.count !== undefined && o.count !== '') {
         opt.appendChild(make('span', 'c-picker-n', String(o.count)));
       }
