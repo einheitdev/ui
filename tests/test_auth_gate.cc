@@ -65,6 +65,11 @@ class GatedServer {
     gcfg.product = "testprod";
     gcfg.setup_command = "testprod-cli set ui user <name> role admin";
     gcfg.public_paths = {"/public.css"};
+    gcfg.landing = [](const std::string &user) -> std::string {
+      if (user == "carol") return "/data";
+      if (user == "mallory") return "//evil.example";
+      return "";
+    };
     InstallAuth(app_, *auth_, &engine_, gcfg);
 
     CROW_ROUTE(app_, "/")([] { return crow::response(200, "root data"); });
@@ -398,6 +403,28 @@ TEST_F(Gate, LoginOpensASessionAndLogoutEndsIt) {
   auto after = c.Get("/data", {{"Cookie", cookie}});
   ASSERT_TRUE(after);
   EXPECT_EQ(after->status, 303);
+}
+
+TEST_F(Gate, ALoginGoingNowhereLandsWhereTheProductSaysThatUserStarts) {
+  AddUser("alice", Role::Operator);
+  AddUser("carol", Role::Viewer);
+  AddUser("mallory", Role::Viewer);
+  GatedServer srv(Users());
+  auto c = srv.Client();
+  const auto lands = [&](const std::string &user, const std::string &next) {
+    auto r = PostLogin(c, {{"user", user},
+                           {"password", kPassword},
+                           {"next", next}});
+    EXPECT_TRUE(r);
+    return r ? r->get_header_value("Location") : std::string();
+  };
+  // The product names a start page for carol, and none for alice.
+  EXPECT_EQ(lands("carol", "/"), "/data");
+  EXPECT_EQ(lands("alice", "/"), "/");
+  // Sent to a page, a login goes to that page whatever the start is.
+  EXPECT_EQ(lands("carol", "/whoami"), "/whoami");
+  // A start page is held to this site like any other destination.
+  EXPECT_EQ(lands("mallory", "/"), "/");
 }
 
 TEST_F(Gate, WrongPasswordIsRefusedThenRateLimited) {

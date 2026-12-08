@@ -2995,3 +2995,43 @@ th[aria-sort="descending"] .c-th-sort { color: var(--c-text); }
 .c-editor[data-font-size] .cm-scroller {
   font-size: var(--c-editor-fs, var(--c-fs-sm));
 }
+
+/* A page in sections: a heading over the panels that belong to it. */
+.c-section {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  margin: 8px 0 -4px;
+  font-size: var(--c-fs-lg);
+  font-weight: 600;
+  color: var(--c-text);
+}
+.c-section:first-child { margin-top: 0; }
+.c-section > .c-ic { color: var(--c-muted); }
+
+/* A box to tick, with what ticking it says. */
+.c-tick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--c-ctl-h);
+  font-size: var(--c-fs-sm);
+  color: var(--c-text);
+  cursor: pointer;
+}
+.c-tick input[type="checkbox"] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--c-blue);
+}
+@media (pointer: coarse) {
+  .c-tick { min-height: var(--c-touch); }
+}
+/* In a narrow panel: every label over its control, so a column of
+ * settings reads as one column whatever each control's width is. */
+.c-set-stack > li { flex-direction: column; align-items: flex-start; }
+.c-set-stack .c-set-label { flex: none; }
+.c-set-stack .c-set-control { flex: none; }

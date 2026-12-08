@@ -276,7 +276,12 @@ auto HandleLoginPost(GateState &st, const crow::request &req)
     case LoginStatus::Ok: {
       spdlog::info("ui login: user '{}' from {}", user,
                    req.remote_ip_address);
-      auto r = Redirect(next);
+      // Going nowhere in particular: the product may know where this
+      // user starts.
+      const auto to = next == "/" && st.cfg.landing
+                          ? SafeNext(st.cfg.landing(user))
+                          : next;
+      auto r = Redirect(to);
       r.set_header("Set-Cookie", SessionCookie(st.cfg, res.token));
       r.set_header("Cache-Control", "no-store");
       return r;

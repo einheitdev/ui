@@ -89,6 +89,12 @@ struct GateConfig {
   /// know. Keys the gate sets itself (`error`, `kind`, `next`, `user`,
   /// `csrf`, `product`, ...) are not overridden. May be empty.
   std::function<nlohmann::json()> page_extra;
+  /// Where a login that was going nowhere in particular lands: asked
+  /// with the user's name when `next` is `/`, for a product that lets
+  /// each user choose a start page. What it returns goes through
+  /// `SafeNext`, so it can only ever be a path of this site; empty is
+  /// `/`. A login sent to a page keeps that page. May be empty.
+  std::function<std::string(const std::string &user)> landing;
 };
 
 /// The gate's armed state. Shared by the middleware and the routes.
