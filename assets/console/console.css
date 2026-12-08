@@ -1088,9 +1088,63 @@ body.c-app {
   box-shadow: inset 3px 0 0 var(--c-red);
 }
 .c-table td.c-bad { color: var(--c-red-text); }
+/* A row a live region drew differently from the last time it was
+ * fetched ([data-flash] on the region, [data-sig] on the row): its
+ * cells light up and fade, once. */
+@keyframes c-flash {
+  from {
+    background-color: color-mix(in srgb, var(--c-amber) 30%, transparent);
+  }
+  to { background-color: transparent; }
+}
+.c-table tbody tr.c-flash > td { animation: c-flash 1.6s ease-out; }
+/* A table of things rather than of numbers (a lease, a device) is a
+ * card a row at a phone's width: each cell under the other, named by
+ * its data-label, instead of a table to scroll sideways. */
+@media (max-width: 560px) {
+  /* The table's own min-width (an inline style, for the desktop) is
+   * what a card must not have. */
+  .c-table.c-table-cards { min-width: 0 !important; table-layout: auto; }
+  .c-table-cards colgroup, .c-table-cards thead { display: none; }
+  .c-table-cards, .c-table-cards tbody, .c-table-cards tr,
+  .c-table-cards td { display: block; width: auto; }
+  .c-table-cards tbody tr {
+    margin: 0 0 8px;
+    padding: 6px var(--c-pad);
+    border: 1px solid var(--c-border);
+    border-radius: var(--c-rs);
+  }
+  .c-table.c-table-cards td,
+  .c-table.c-table-cards td:first-child,
+  .c-table.c-table-cards td:last-child {
+    position: static;
+    display: flex;
+    gap: 8px;
+    height: auto;
+    min-height: 22px;
+    padding: 2px 0;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+  }
+  .c-table-cards td[data-label]::before {
+    content: attr(data-label);
+    flex: none;
+    width: 96px;
+    font-family: var(--c-sans);
+    font-size: var(--c-fs-2xs);
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--c-head);
+  }
+  .c-table-cards td:empty { display: none; }
+}
 .c-table td.c-warn { color: var(--c-amber); }
 .c-table td.c-good { color: var(--c-green); }
-.c-table td .c-sub { color: var(--c-dim); }
+/* Quieter than the cell's own words ("none sent", "no lease"), and
+ * still 4.5:1 on a panel in every theme. */
+.c-table td .c-sub { color: var(--c-head); }
 
 .c-bar {
   display: flex;

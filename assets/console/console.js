@@ -11,7 +11,9 @@
 //                            URL every data-poll-ms. [data-pausable]
 //                            regions stop while the page is paused.
 //                            It raises `console:polled` when it has
-//                            been replaced.
+//                            been replaced, and is fetched at once on
+//                            `console:poll-now`. With [data-flash] the
+//                            rows whose [data-sig] changed light up.
 //   [data-plot-url]          a uPlot time series fed from that URL.
 //   [data-seg]               a segmented control that sets a query
 //                            parameter (the time range).
@@ -438,8 +440,28 @@
     if (row) row.setAttribute('aria-selected', 'true');
   }
 
+  // A live region's rows by what they show ([data-sig]), so the rows
+  // that changed between two fetches can be lit up ([data-flash]).
+  function sigsOf(el) {
+    var out = {};
+    $$('tr[data-sig]', el).forEach(function (tr) {
+      out[tr.dataset.row || tr.dataset.sig] = tr.dataset.sig;
+    });
+    return out;
+  }
+
+  function flashChanged(el, was) {
+    $$('tr[data-sig]', el).forEach(function (tr) {
+      var key = tr.dataset.row || tr.dataset.sig;
+      if (was[key] === tr.dataset.sig) return;
+      tr.classList.add('c-flash');
+      setTimeout(function () { tr.classList.remove('c-flash'); }, 1700);
+    });
+  }
+
   function Poll(el) {
     this.el = el;
+    this.flash = el.hasAttribute('data-flash');
     this.url = el.dataset.poll;
     this.ms = parseInt(el.dataset.pollMs || '2000', 10);
     this.pausable = el.hasAttribute('data-pausable');
@@ -457,8 +479,11 @@
       self.busy = false;
       if (self.pausable && paused && !force) return;
       if (html === self.last) return;
+      var first = self.last === undefined;
       self.last = html;
+      var was = self.flash ? sigsOf(self.el) : null;
       self.el.innerHTML = html;
+      if (was && !first) flashChanged(self.el, was);
       restoreSelection(self.el);
       self.el.removeAttribute('data-stale');
       // For what a page keeps about a region across its refreshes
@@ -472,7 +497,13 @@
   };
 
   function initPolls() {
-    $$('[data-poll]').forEach(function (el) { polls.push(new Poll(el)); });
+    $$('[data-poll]').forEach(function (el) {
+      var p = new Poll(el);
+      polls.push(p);
+      // Something pushed says the region changed: fetch it now rather
+      // than at the next tick.
+      el.addEventListener('console:poll-now', function () { p.tick(true); });
+    });
   }
 
   function refreshAll() {
