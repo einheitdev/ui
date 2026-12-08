@@ -499,7 +499,9 @@ auto Parse(std::string_view typed, Units units, const NumberFormat &f)
   if (whole.size() > 21 || frac.size() > 9) return std::nullopt;
 
   U128 m = 0;
-  for (const char c : whole + frac) m = m * 10 + static_cast<unsigned>(c - '0');
+  for (const char c : whole + frac) {
+    m = m * 10 + static_cast<unsigned>(c - '0');
+  }
   const U128 one = Pow(10, static_cast<int>(frac.size()));
   const U128 scaled = m * mult;
   if (scaled % one != 0) return std::nullopt;

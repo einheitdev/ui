@@ -159,8 +159,9 @@ TEST(Numbers, ATemplateWritesNumbersInTheRequestsFormat) {
 }
 
 TEST(NumberAssets, ThePageHasTheFormatterBeforeWhatUsesIt) {
-  const auto layout = ReadFile(std::string(EINHEIT_UI_FRAMEWORK_TEMPLATES_DIR) +
-                               "/console.html.inja");
+  const auto layout =
+      ReadFile(std::string(EINHEIT_UI_FRAMEWORK_TEMPLATES_DIR) +
+               "/console.html.inja");
   const auto numbers = layout.find("/assets/console/numbers.js");
   ASSERT_NE(numbers, std::string::npos);
   EXPECT_LT(numbers, layout.find("/assets/console/console.js"));

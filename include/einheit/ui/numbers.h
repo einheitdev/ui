@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Einheit Networks
 /// @file numbers.h
 /// @brief How the console writes a number, and reads one typed into a
 /// field: the server's side of `assets/console/numbers.js`.
@@ -12,7 +13,6 @@
 /// A number is handed over as decimal text ("18691", "-3", "7.083"),
 /// never as a double, so that both sides round the same digits: half
 /// away from zero, on the decimal value written.
-// Copyright (c) 2026 Einheit Networks
 
 #ifndef INCLUDE_EINHEIT_UI_NUMBERS_H_
 #define INCLUDE_EINHEIT_UI_NUMBERS_H_
