@@ -151,6 +151,33 @@ TEST(ConsoleLayout, AProductsOwnStylesheetsComeAfterTheConsoles) {
   EXPECT_EQ(plain->find("/brand/"), std::string::npos);
 }
 
+TEST(ConsoleLayout, AProductsTopBarButtonsAndScripts) {
+  auto eng = MakeFrameworkEngine();
+  auto console = ConsoleMeta();
+  console["tools"] = {{{"id", "c-term-button"},
+                       {"icon", "code"},
+                       {"label", "Terminal"},
+                       {"key", "Ctrl `"},
+                       {"data", {{"terminal-user", "ada\"><x"}}}}};
+  console["scripts"] = {"/brand/terminal.js"};
+  auto out = eng.Render("console", ConsoleCtx(console));
+  ASSERT_TRUE(out.has_value()) << out.error().message;
+  EXPECT_NE(out->find("id=\"c-term-button\" aria-label=\"Terminal\" "
+                      "title=\"Terminal (Ctrl `)\""),
+            std::string::npos);
+  EXPECT_NE(out->find("icons.svg#code"), std::string::npos);
+  // A value is an attribute's, so escaped.
+  EXPECT_NE(out->find("data-terminal-user=\"ada&quot;&gt;&lt;x\""),
+            std::string::npos);
+  // Beside the account, before it.
+  EXPECT_LT(out->find("c-term-button"), out->find("c-avatar"));
+  EXPECT_NE(out->find("<script src=\"/brand/terminal.js\" defer>"),
+            std::string::npos);
+  auto plain = eng.Render("console", ConsoleCtx(ConsoleMeta()));
+  ASSERT_TRUE(plain.has_value());
+  EXPECT_EQ(plain->find("c-top-tool"), std::string::npos);
+}
+
 TEST(ConsoleLayout, AStoredThemeAndDensityAreOnTheFirstByteOfThePage) {
   auto eng = MakeFrameworkEngine();
   struct Case {

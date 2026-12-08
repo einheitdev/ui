@@ -3319,3 +3319,17 @@ th[aria-sort="descending"] .c-th-sort { color: var(--c-text); }
 .c-set-changed { display: none; }
 .c-set > li[data-changed="true"] { box-shadow: inset 2px 0 0 var(--c-amber); }
 .c-set > li[data-changed="true"] .c-set-changed { display: inline; }
+
+/* ---- a product's buttons in the top bar (meta.console.tools) ---------- */
+
+.c-top-tool { flex: none; }
+/* On a phone the search box gives them room. */
+@media (max-width: 560px) {
+  .c-top-right { gap: 8px; }
+  .c-cmd { min-width: 72px; }
+}
+.c-top-tool[aria-pressed="true"] {
+  background: var(--c-solid-bg);
+  color: var(--c-solid-fg);
+  border-color: var(--c-solid-bg);
+}

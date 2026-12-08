@@ -37,6 +37,14 @@
      meta.console.styles
                     optional: stylesheets of the product's own that
                     every page loads, after the console's.
+     meta.console.scripts
+                    optional: scripts of the product's own that every
+                    page loads, after the page's own.
+     meta.console.tools
+                    optional: icon buttons in the top bar, beside the
+                    account: {id, icon, label, key (its shortcut, as
+                    shown), data: {name: value} for data-* attributes}.
+                    What a button does is the product's script's.
    A page of its own supplies `<div class="c-toolbar">` and
    `<div class="c-content">`. #}
 <head>
@@ -89,6 +97,11 @@
   <script src="{{ src }}" defer></script>
 {% endfor %}
 {% endif %}
+{% if existsIn(meta.console, "scripts") %}
+{% for src in meta.console.scripts %}
+  <script src="{{ src }}" defer></script>
+{% endfor %}
+{% endif %}
 </head>
 <body class="c-app" data-live-url="{{ meta.console.live_url }}"
 {% if existsIn(meta, "htmx") and meta.htmx %}
@@ -121,6 +134,11 @@
         </label>
         <div class="c-menu" id="c-cmd-menu" role="listbox" hidden></div>
       </div>
+{% if existsIn(meta.console, "tools") %}
+{% for t in meta.console.tools %}
+      <button type="button" class="c-btn c-btn-icon c-top-tool" id="{{ t.id }}" aria-label="{{ t.label }}" title="{{ t.label }} ({{ t.key }})" aria-pressed="false"{% if existsIn(t, "data") %}{% for k, v in t.data %} data-{{ k }}="{{ v }}"{% endfor %}{% endif %}><svg class="c-ic c-ic-15" aria-hidden="true"><use href="/assets/console/icons.svg#{{ t.icon }}"/></svg></button>
+{% endfor %}
+{% endif %}
       <div class="c-user">
         <button type="button" class="c-avatar" data-menu="c-user-menu"
                 aria-haspopup="true" aria-expanded="false" aria-controls="c-user-menu"
