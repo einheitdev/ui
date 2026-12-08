@@ -12,6 +12,8 @@ add_library(ui_core_obj OBJECT
   src/redirect.cc
   src/sparkline.cc
   src/static_files.cc
+  src/widgets/gallery.cc
+  src/widgets/validate.cc
 )
 
 target_include_directories(ui_core_obj

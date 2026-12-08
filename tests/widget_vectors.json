@@ -1,0 +1,714 @@
+[
+ {
+  "type": "ipv4",
+  "value": "192.0.2.1",
+  "ok": true
+ },
+ {
+  "type": "ipv4",
+  "value": " 10.9.0.1 ",
+  "ok": true,
+  "tidy": "10.9.0.1"
+ },
+ {
+  "type": "ipv4",
+  "value": "256.1.1.1",
+  "ok": false,
+  "why": "256.1.1.1 is not an IPv4 address, like 192.0.2.1"
+ },
+ {
+  "type": "ipv4",
+  "value": "1.2.3",
+  "ok": false
+ },
+ {
+  "type": "ipv4",
+  "value": "01.2.3.4",
+  "ok": false
+ },
+ {
+  "type": "ipv4",
+  "value": "1.2.3.4.5",
+  "ok": false
+ },
+ {
+  "type": "ipv4",
+  "value": "2001:db8::1",
+  "ok": false
+ },
+ {
+  "type": "ipv4",
+  "value": "",
+  "ok": true
+ },
+ {
+  "type": "ipv4",
+  "value": "",
+  "ok": false,
+  "why": "This field is needed",
+  "opts": {
+   "required": true
+  }
+ },
+ {
+  "type": "ipv4",
+  "value": "9.9.9.9, 1.1.1.1;8.8.8.8\n8.8.4.4",
+  "ok": true,
+  "tidy": "9.9.9.9 1.1.1.1 8.8.8.8 8.8.4.4",
+  "opts": {
+   "list": "space"
+  }
+ },
+ {
+  "type": "ipv4",
+  "value": "9.9.9.9 dns.example",
+  "ok": false,
+  "why": "dns.example is not an IPv4 address, like 192.0.2.1",
+  "opts": {
+   "list": "space"
+  }
+ },
+ {
+  "type": "ipv6",
+  "value": "2001:db8::1",
+  "ok": true
+ },
+ {
+  "type": "ipv6",
+  "value": "2001:DB8::1",
+  "ok": true,
+  "tidy": "2001:db8::1"
+ },
+ {
+  "type": "ipv6",
+  "value": "::",
+  "ok": true
+ },
+ {
+  "type": "ipv6",
+  "value": "::1",
+  "ok": true
+ },
+ {
+  "type": "ipv6",
+  "value": "fe80::1:2:3:4",
+  "ok": true
+ },
+ {
+  "type": "ipv6",
+  "value": "1:2:3:4:5:6:7:8",
+  "ok": true
+ },
+ {
+  "type": "ipv6",
+  "value": "1:2:3:4:5:6:7",
+  "ok": false
+ },
+ {
+  "type": "ipv6",
+  "value": "1:2:3:4:5:6:7:8:9",
+  "ok": false
+ },
+ {
+  "type": "ipv6",
+  "value": "1::2::3",
+  "ok": false
+ },
+ {
+  "type": "ipv6",
+  "value": "::ffff:192.0.2.1",
+  "ok": true
+ },
+ {
+  "type": "ipv6",
+  "value": "12345::1",
+  "ok": false
+ },
+ {
+  "type": "ipv6",
+  "value": "192.0.2.1",
+  "ok": false
+ },
+ {
+  "type": "ipv6",
+  "value": ":::",
+  "ok": false
+ },
+ {
+  "type": "ipv6",
+  "value": "g::1",
+  "ok": false
+ },
+ {
+  "type": "ip",
+  "value": "192.0.2.1",
+  "ok": true
+ },
+ {
+  "type": "ip",
+  "value": "2001:db8::1",
+  "ok": true
+ },
+ {
+  "type": "ip",
+  "value": "example.net",
+  "ok": false,
+  "why": "example.net is not an address, like 192.0.2.1 or 2001:db8::1"
+ },
+ {
+  "type": "cidr4",
+  "value": "192.0.2.0/24",
+  "ok": true
+ },
+ {
+  "type": "cidr4",
+  "value": "192.0.2.0/33",
+  "ok": false
+ },
+ {
+  "type": "cidr4",
+  "value": "192.0.2.0",
+  "ok": false
+ },
+ {
+  "type": "cidr4",
+  "value": "2001:db8::/64",
+  "ok": false
+ },
+ {
+  "type": "cidr",
+  "value": "10.0.0.1/24",
+  "ok": true
+ },
+ {
+  "type": "cidr",
+  "value": "2001:db8::/64",
+  "ok": true
+ },
+ {
+  "type": "cidr",
+  "value": "2001:db8::/129",
+  "ok": false
+ },
+ {
+  "type": "cidr",
+  "value": "10.0.0.1",
+  "ok": false
+ },
+ {
+  "type": "cidr",
+  "value": "10.0.0.1/",
+  "ok": false
+ },
+ {
+  "type": "cidr",
+  "value": "10.0.0.1/2x",
+  "ok": false
+ },
+ {
+  "type": "ip-or-cidr",
+  "value": "10.0.0.5",
+  "ok": true
+ },
+ {
+  "type": "ip-or-cidr",
+  "value": "10.0.0.0/8",
+  "ok": true
+ },
+ {
+  "type": "ip-or-cidr",
+  "value": "2001:db8::/32",
+  "ok": true
+ },
+ {
+  "type": "ip-or-cidr",
+  "value": "ten",
+  "ok": false
+ },
+ {
+  "type": "ip-or-cidr",
+  "value": "any",
+  "ok": true,
+  "opts": {
+   "words": [
+    "any"
+   ]
+  }
+ },
+ {
+  "type": "ip4-or-cidr4",
+  "value": "203.0.113.0/24",
+  "ok": true
+ },
+ {
+  "type": "ip4-or-cidr4",
+  "value": "203.0.113.7",
+  "ok": true
+ },
+ {
+  "type": "ip4-or-cidr4",
+  "value": "2001:db8::1",
+  "ok": false
+ },
+ {
+  "type": "ip4-range",
+  "value": "10.9.0.100-10.9.0.200",
+  "ok": true
+ },
+ {
+  "type": "ip4-range",
+  "value": "10.9.0.100",
+  "ok": false
+ },
+ {
+  "type": "ip4-range",
+  "value": "10.9.0.100-10.9.0.300",
+  "ok": false
+ },
+ {
+  "type": "ip4-range",
+  "value": "10.9.0.100-10.9.0.150,10.9.0.200-10.9.0.220",
+  "ok": true,
+  "tidy": "10.9.0.100-10.9.0.150, 10.9.0.200-10.9.0.220",
+  "opts": {
+   "list": "comma"
+  }
+ },
+ {
+  "type": "mac",
+  "value": "52:54:00:f1:00:aa",
+  "ok": true
+ },
+ {
+  "type": "mac",
+  "value": "52-54-00-F1-00-AA",
+  "ok": true,
+  "tidy": "52:54:00:f1:00:aa"
+ },
+ {
+  "type": "mac",
+  "value": "5254.00f1.00aa",
+  "ok": true,
+  "tidy": "52:54:00:f1:00:aa"
+ },
+ {
+  "type": "mac",
+  "value": "525400F100AA",
+  "ok": true,
+  "tidy": "52:54:00:f1:00:aa"
+ },
+ {
+  "type": "mac",
+  "value": "52:54:00:f1:00",
+  "ok": false,
+  "why": "52:54:00:f1:00 is not a MAC address, like 52:54:00:f1:00:aa"
+ },
+ {
+  "type": "mac",
+  "value": "52:54:00:f1:00:zz",
+  "ok": false
+ },
+ {
+  "type": "port",
+  "value": "443",
+  "ok": true
+ },
+ {
+  "type": "port",
+  "value": "0",
+  "ok": false
+ },
+ {
+  "type": "port",
+  "value": "65535",
+  "ok": true
+ },
+ {
+  "type": "port",
+  "value": "65536",
+  "ok": false,
+  "why": "65536 is not a port: a number from 1 to 65535"
+ },
+ {
+  "type": "port",
+  "value": "https",
+  "ok": false
+ },
+ {
+  "type": "port",
+  "value": "-1",
+  "ok": false
+ },
+ {
+  "type": "port-range",
+  "value": "443",
+  "ok": true
+ },
+ {
+  "type": "port-range",
+  "value": "8000-8010",
+  "ok": true
+ },
+ {
+  "type": "port-range",
+  "value": "8010-8000",
+  "ok": false
+ },
+ {
+  "type": "port-range",
+  "value": "80, 443;8000-8010",
+  "ok": true,
+  "tidy": "80, 443, 8000-8010",
+  "opts": {
+   "list": "comma"
+  }
+ },
+ {
+  "type": "port-range",
+  "value": "80,http",
+  "ok": false,
+  "opts": {
+   "list": "comma"
+  }
+ },
+ {
+  "type": "port-range",
+  "value": "1-2-3",
+  "ok": false
+ },
+ {
+  "type": "host",
+  "value": "192.0.2.5",
+  "ok": true
+ },
+ {
+  "type": "host",
+  "value": "Logs.Example.net",
+  "ok": true,
+  "tidy": "logs.example.net"
+ },
+ {
+  "type": "host",
+  "value": "pool.ntp.org",
+  "ok": true
+ },
+ {
+  "type": "host",
+  "value": "-x",
+  "ok": false
+ },
+ {
+  "type": "host",
+  "value": "a b",
+  "ok": false
+ },
+ {
+  "type": "host",
+  "value": "$(id)",
+  "ok": false,
+  "why": "$(id) is not an address or a host name"
+ },
+ {
+  "type": "host",
+  "value": "2001:db8::5",
+  "ok": true
+ },
+ {
+  "type": "host",
+  "value": "999.1.1.1",
+  "ok": false
+ },
+ {
+  "type": "host",
+  "value": "pool.ntp.org time.example",
+  "ok": true,
+  "tidy": "pool.ntp.org time.example",
+  "opts": {
+   "list": "space"
+  }
+ },
+ {
+  "type": "hostname",
+  "value": "nas.lab.example",
+  "ok": true
+ },
+ {
+  "type": "hostname",
+  "value": "nas",
+  "ok": true
+ },
+ {
+  "type": "hostname",
+  "value": "nas_1",
+  "ok": false
+ },
+ {
+  "type": "hostname",
+  "value": "nas.",
+  "ok": true
+ },
+ {
+  "type": "hostname",
+  "value": "-nas",
+  "ok": false
+ },
+ {
+  "type": "hostname",
+  "value": "a..b",
+  "ok": false
+ },
+ {
+  "type": "hostname",
+  "value": "10.9.0.7",
+  "ok": false
+ },
+ {
+  "type": "hostname",
+  "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "ok": false
+ },
+ {
+  "type": "hostname",
+  "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "ok": true
+ },
+ {
+  "type": "ifname",
+  "value": "lan0v120",
+  "ok": true
+ },
+ {
+  "type": "ifname",
+  "value": "Lan0",
+  "ok": true,
+  "tidy": "Lan0"
+ },
+ {
+  "type": "ifname",
+  "value": "0lan",
+  "ok": false
+ },
+ {
+  "type": "ifname",
+  "value": "abcdefghijklmnop",
+  "ok": false
+ },
+ {
+  "type": "ifname",
+  "value": "lan 0",
+  "ok": false
+ },
+ {
+  "type": "ident",
+  "value": "blocked",
+  "ok": true
+ },
+ {
+  "type": "ident",
+  "value": "_x9",
+  "ok": true
+ },
+ {
+  "type": "ident",
+  "value": "9x",
+  "ok": false
+ },
+ {
+  "type": "ident",
+  "value": "wan-ssh",
+  "ok": false,
+  "why": "wan-ssh is not a name: letters, digits and _, starting with a letter"
+ },
+ {
+  "type": "int",
+  "value": "120",
+  "ok": true
+ },
+ {
+  "type": "int",
+  "value": "0",
+  "ok": false,
+  "why": "0 is not a number from 1 to 4094",
+  "opts": {
+   "min": 1,
+   "max": 4094
+  }
+ },
+ {
+  "type": "int",
+  "value": "4094",
+  "ok": true,
+  "opts": {
+   "min": 1,
+   "max": 4094
+  }
+ },
+ {
+  "type": "int",
+  "value": "4095",
+  "ok": false,
+  "opts": {
+   "min": 1,
+   "max": 4094
+  }
+ },
+ {
+  "type": "int",
+  "value": "1 000",
+  "ok": true,
+  "tidy": "1000"
+ },
+ {
+  "type": "int",
+  "value": "1_000,000",
+  "ok": true,
+  "tidy": "1000000"
+ },
+ {
+  "type": "int",
+  "value": "ten",
+  "ok": false
+ },
+ {
+  "type": "int",
+  "value": "1.5",
+  "ok": false
+ },
+ {
+  "type": "int",
+  "value": "-3",
+  "ok": false
+ },
+ {
+  "type": "int",
+  "value": "4294967296",
+  "ok": false,
+  "why": "4294967296 is not a number from 0 to 4294967295"
+ },
+ {
+  "type": "duration",
+  "value": "12h",
+  "ok": true
+ },
+ {
+  "type": "duration",
+  "value": "30 M",
+  "ok": true,
+  "tidy": "30m"
+ },
+ {
+  "type": "duration",
+  "value": "86400",
+  "ok": true
+ },
+ {
+  "type": "duration",
+  "value": "infinite",
+  "ok": true
+ },
+ {
+  "type": "duration",
+  "value": "0h",
+  "ok": false
+ },
+ {
+  "type": "duration",
+  "value": "12x",
+  "ok": false,
+  "why": "12x is not a time: a number of seconds, or one with s, m, h or d, like 30m or 12h"
+ },
+ {
+  "type": "duration",
+  "value": "h",
+  "ok": false
+ },
+ {
+  "type": "path",
+  "value": "/etc/f/tables/blocked.txt",
+  "ok": true
+ },
+ {
+  "type": "path",
+  "value": "etc/x",
+  "ok": false
+ },
+ {
+  "type": "path",
+  "value": "/etc/a b",
+  "ok": false
+ },
+ {
+  "type": "path",
+  "value": "/etc/\"x",
+  "ok": false
+ },
+ {
+  "type": "pem",
+  "value": "-----BEGIN CERTIFICATE-----\nMIIBszCCAVmgAwIBAgIU\nabc+/=\n-----END CERTIFICATE-----",
+  "ok": true
+ },
+ {
+  "type": "pem",
+  "value": "-----BEGIN CERTIFICATE-----\r\nMIIBszCCAVmgAwIBAgIU\r\nabc+/=\r\n-----END CERTIFICATE-----\r\n",
+  "ok": true,
+  "tidy": "-----BEGIN CERTIFICATE-----\nMIIBszCCAVmgAwIBAgIU\nabc+/=\n-----END CERTIFICATE-----"
+ },
+ {
+  "type": "pem",
+  "value": "-----BEGIN CERTIFICATE-----\nMIIBszCCAVmgAwIBAgIU\nabc+/=\n-----END CERTIFICATE-----\n-----BEGIN CERTIFICATE-----\nMIIBszCCAVmgAwIBAgIU\nabc+/=\n-----END CERTIFICATE-----",
+  "ok": true
+ },
+ {
+  "type": "pem",
+  "value": "hello",
+  "ok": false,
+  "why": "This is not PEM text: it begins with -----BEGIN and ends with -----END"
+ },
+ {
+  "type": "pem",
+  "value": "-----BEGIN CERTIFICATE-----\nMIIBszCCAVmgAwIBAgIU\nabc+/=\n-----END CERTIFICATE-----\ntrailing",
+  "ok": false
+ },
+ {
+  "type": "pem",
+  "value": "-----BEGIN CERTIFICATE-----\nabc\n-----END PRIVATE KEY-----",
+  "ok": false
+ },
+ {
+  "type": "pem",
+  "value": "-----BEGIN PRIVATE KEY-----\nabc=\n-----END PRIVATE KEY-----",
+  "ok": true
+ },
+ {
+  "type": "comment",
+  "value": "  open ssh for the Ops team ",
+  "ok": true,
+  "tidy": "open ssh for the Ops team"
+ },
+ {
+  "type": "comment",
+  "value": "two\nlines",
+  "ok": false,
+  "why": "A comment is one line of text"
+ },
+ {
+  "type": "secret",
+  "value": "  Spaces Kept ",
+  "ok": true,
+  "tidy": "  Spaces Kept "
+ },
+ {
+  "type": "secret",
+  "value": "",
+  "ok": false,
+  "opts": {
+   "required": true
+  }
+ },
+ {
+  "type": "no-such-type",
+  "value": "anything at all",
+  "ok": true,
+  "tidy": "anything at all"
+ }
+]

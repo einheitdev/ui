@@ -1,0 +1,551 @@
+// widgets.js: typed fields for the console's forms. No framework, no
+// build step, no dependency; loaded after console.js.
+//
+// The markup contract, the same for every type:
+//
+//   <label class="c-fld">
+//     <span>Name<small class="c-fld-q">unit, range or "optional"</small></span>
+//     <input name="..." data-w="TYPE">
+//     <small class="c-fld-err" hidden></small>
+//   </label>
+//
+// The name is the first child, the control the second, the refusal the
+// last: three fixed places. The <small class="c-fld-err"> is added when
+// the template leaves it out. Without this script the field is a plain
+// input and the form posts as it always did: the server is the
+// authority, and what is here mirrors it so that a slip is said where
+// it is typed.
+//
+// What an input may say about itself:
+//
+//   data-w="TYPE"        one of TYPES below
+//   data-w-list="SEP"    several values: "space" or "comma" is what
+//                        they are joined with when the field is left;
+//                        pasted spaces, commas, semicolons and line
+//                        breaks all separate
+//   data-w-optional      an empty field is valid (the default is that
+//                        the form's own check, or `required`, decides:
+//                        an empty field is never refused here unless
+//                        the input is `required`)
+//   data-w-min, -max     bounds of a number, a port or a prefix length
+//   data-w-words="a b"   words the field takes beside its type ("any")
+//   data-w-msg="..."     the refusal to show in place of the type's own
+//                        (the server's sentence, when the page has it)
+//   data-w-judge         judge the value the page was sent with, at
+//                        once (a form the server gave back refused)
+//
+// A `secret` in an <input type="password"> gets a Show button. A
+// [data-post] button with data-w-skip, or one that asks first
+// (data-confirm: a removal), is not held by the form's fields.
+//
+// A type sets what a phone needs unless the template has said so:
+// inputmode, autocomplete, autocapitalize, spellcheck. A refused field
+// carries aria-invalid="true" and names its refusal with
+// aria-describedby. `ConsoleWidgets.check(scope)` validates every field
+// of a scope and focuses the first refused one; console.js calls it
+// before a [data-post] is sent.
+//
+// tests/widget_vectors.json holds what each type takes and refuses. The
+// C++ mirror (einheit/ui/widgets/validate.h) is tested against it by
+// ctest, and this file by the product's browser check, so the two
+// cannot drift apart unseen.
+(function (root) {
+  'use strict';
+
+  // ---- validators: (value, opts) -> '' or why it is refused ---------
+
+  function isInt(s) { return /^[0-9]+$/.test(s); }
+
+  function ipv4(s) {
+    var parts = s.split('.');
+    if (parts.length !== 4) return false;
+    for (var i = 0; i < 4; i++) {
+      var p = parts[i];
+      if (!/^[0-9]{1,3}$/.test(p)) return false;
+      if (p.length > 1 && p.charAt(0) === '0') return false;
+      if (Number(p) > 255) return false;
+    }
+    return true;
+  }
+
+  function ipv6(s) {
+    if (s.indexOf(':') < 0 || /[^0-9a-fA-F:.]/.test(s)) return false;
+    var halves = s.split('::');
+    if (halves.length > 2) return false;
+    var groups = 0;
+    for (var h = 0; h < halves.length; h++) {
+      if (halves[h] === '') continue;
+      var parts = halves[h].split(':');
+      for (var i = 0; i < parts.length; i++) {
+        var p = parts[i];
+        var last = h === halves.length - 1 && i === parts.length - 1;
+        if (last && p.indexOf('.') >= 0) {
+          if (!ipv4(p)) return false;
+          groups += 2;
+        } else {
+          if (!/^[0-9a-fA-F]{1,4}$/.test(p)) return false;
+          groups += 1;
+        }
+      }
+    }
+    return halves.length === 2 ? groups <= 7 : groups === 8;
+  }
+
+  function prefixOf(s, family) {
+    var slash = s.indexOf('/');
+    if (slash < 0) return null;
+    var addr = s.slice(0, slash);
+    var len = s.slice(slash + 1);
+    if (!isInt(len) || len.length > 3) return null;
+    if ((family !== 6) && ipv4(addr) && Number(len) <= 32) return 4;
+    if ((family !== 4) && ipv6(addr) && Number(len) <= 128) return 6;
+    return null;
+  }
+
+  function label(s) {
+    return /^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/.test(s);
+  }
+
+  function hostname(s) {
+    if (s.length > 253 || s.charAt(0) === '-') return false;
+    if (/^[0-9.]+$/.test(s)) return false;
+    var labels = s.replace(/\.$/, '').split('.');
+    for (var i = 0; i < labels.length; i++) {
+      if (!label(labels[i])) return false;
+    }
+    return labels.length > 0;
+  }
+
+  function inRange(s, lo, hi) {
+    if (!isInt(s) || s.length > 15) return false;
+    var n = Number(s);
+    return n >= lo && n <= hi;
+  }
+
+  function bound(opts, key, fallback) {
+    var v = opts && opts[key];
+    return v === undefined || v === null || v === '' ? fallback : Number(v);
+  }
+
+  function portOrRange(s) {
+    var ends = s.split('-');
+    if (ends.length === 1) return inRange(s, 1, 65535);
+    if (ends.length !== 2) return false;
+    return inRange(ends[0], 1, 65535) && inRange(ends[1], 1, 65535) &&
+           Number(ends[0]) <= Number(ends[1]);
+  }
+
+  var TYPES = {
+    ipv4: {
+      mode: 'decimal', example: '192.0.2.1',
+      check: function (v) {
+        return ipv4(v) ? '' : v + ' is not an IPv4 address, like 192.0.2.1';
+      },
+    },
+    ipv6: {
+      mode: 'text', example: '2001:db8::1',
+      check: function (v) {
+        return ipv6(v) ? ''
+            : v + ' is not an IPv6 address, like 2001:db8::1';
+      },
+    },
+    ip: {
+      mode: 'text', example: '192.0.2.1',
+      check: function (v) {
+        return ipv4(v) || ipv6(v) ? ''
+            : v + ' is not an address, like 192.0.2.1 or 2001:db8::1';
+      },
+    },
+    cidr4: {
+      mode: 'text', example: '192.0.2.0/24',
+      check: function (v) {
+        return prefixOf(v, 4) ? ''
+            : v + ' is not an IPv4 prefix, like 192.0.2.0/24';
+      },
+    },
+    cidr: {
+      mode: 'text', example: '192.0.2.0/24',
+      check: function (v) {
+        return prefixOf(v, 0) ? ''
+            : v + ' is not an address with its prefix length, like ' +
+              '192.0.2.0/24 or 2001:db8::/64';
+      },
+    },
+    'ip-or-cidr': {
+      mode: 'text', example: '192.0.2.0/24',
+      check: function (v) {
+        return ipv4(v) || ipv6(v) || prefixOf(v, 0) ? ''
+            : v + ' is not an address or a prefix, like 192.0.2.7 or ' +
+              '192.0.2.0/24';
+      },
+    },
+    'ip4-or-cidr4': {
+      mode: 'text', example: '192.0.2.0/24',
+      check: function (v) {
+        return ipv4(v) || prefixOf(v, 4) ? ''
+            : v + ' is not an IPv4 address or prefix, like 192.0.2.7 or ' +
+              '192.0.2.0/24';
+      },
+    },
+    'ip4-range': {
+      mode: 'text', example: '192.0.2.100-192.0.2.200',
+      check: function (v) {
+        var ends = v.split('-');
+        return ends.length === 2 && ipv4(ends[0]) && ipv4(ends[1]) ? ''
+            : v + ' is not a range of two IPv4 addresses, like ' +
+              '192.0.2.100-192.0.2.200';
+      },
+    },
+    mac: {
+      mode: 'text', example: '52:54:00:f1:00:aa',
+      tidy: function (v) {
+        var hex = v.replace(/[-:.\s]/g, '');
+        if (!/^[0-9a-fA-F]{12}$/.test(hex)) return v;
+        return hex.toLowerCase().match(/../g).join(':');
+      },
+      check: function (v) {
+        return /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(v) ? ''
+            : v + ' is not a MAC address, like 52:54:00:f1:00:aa';
+      },
+    },
+    port: {
+      mode: 'numeric', example: '443',
+      check: function (v) {
+        return inRange(v, 1, 65535) ? ''
+            : v + ' is not a port: a number from 1 to 65535';
+      },
+    },
+    'port-range': {
+      mode: 'text', example: '8000-8010',
+      check: function (v) {
+        return portOrRange(v) ? ''
+            : v + ' is not a port or a range of ports, like 443 or ' +
+              '8000-8010';
+      },
+    },
+    host: {
+      mode: 'url', example: 'ntp.example.net',
+      check: function (v) {
+        return ipv4(v) || ipv6(v) || hostname(v) ? ''
+            : v + ' is not an address or a host name';
+      },
+    },
+    hostname: {
+      mode: 'url', example: 'nas.lab.example',
+      check: function (v) {
+        return hostname(v) ? ''
+            : v + ' is not a host name: letters, digits and hyphens, ' +
+              'joined by dots';
+      },
+    },
+    ifname: {
+      mode: 'text', example: 'lan0v120',
+      check: function (v) {
+        return /^[A-Za-z][A-Za-z0-9_.-]{0,14}$/.test(v) ? ''
+            : v + ' is not an interface name: a letter, then at most ' +
+              '14 letters, digits, ".", "_" or "-"';
+      },
+    },
+    ident: {
+      mode: 'text', example: 'blocked',
+      check: function (v) {
+        return /^[A-Za-z_][A-Za-z0-9_]{0,62}$/.test(v) ? ''
+            : v + ' is not a name: letters, digits and _, starting ' +
+              'with a letter';
+      },
+    },
+    int: {
+      mode: 'numeric', example: '',
+      tidy: function (v) { return v.replace(/[\s_,](?=[0-9])/g, ''); },
+      check: function (v, opts) {
+        var lo = bound(opts, 'min', 0);
+        var hi = bound(opts, 'max', 4294967295);
+        return inRange(v, lo, hi) ? ''
+            : v + ' is not a number from ' + lo + ' to ' + hi;
+      },
+    },
+    duration: {
+      mode: 'text', example: '12h',
+      tidy: function (v) { return v.replace(/\s+/g, '').toLowerCase(); },
+      check: function (v) {
+        return /^[1-9][0-9]{0,8}[smhd]?$/.test(v) || v === 'infinite' ? ''
+            : v + ' is not a time: a number of seconds, or one with ' +
+              's, m, h or d, like 30m or 12h';
+      },
+    },
+    path: {
+      mode: 'text', example: '/etc/f/tables/blocked.txt',
+      check: function (v) {
+        return v.charAt(0) === '/' && !/["\\\s]/.test(v) ? ''
+            : v + ' is not an absolute path without spaces or quotes';
+      },
+    },
+    pem: {
+      mode: 'text', example: '-----BEGIN CERTIFICATE-----',
+      tidy: function (v) { return v.replace(/\r\n?/g, '\n').trim(); },
+      whole: true,
+      check: function (v) {
+        var blocks = v.match(
+            /-----BEGIN ([A-Z0-9 ]+)-----[A-Za-z0-9+\/=\s]+-----END \1-----/g);
+        var rest = v.replace(
+            /-----BEGIN ([A-Z0-9 ]+)-----[A-Za-z0-9+\/=\s]+-----END \1-----/g,
+            '').trim();
+        return blocks && rest === '' ? ''
+            : 'This is not PEM text: it begins with -----BEGIN and ends ' +
+              'with -----END';
+      },
+    },
+    // What is typed is the secret: nothing is trimmed or judged.
+    secret: {
+      mode: 'text', example: '', keepCase: true, whole: true, raw: true,
+      check: function () { return ''; },
+    },
+    comment: {
+      mode: 'text', example: '', keepCase: true, spell: true, whole: true,
+      check: function (v) {
+        return /[\x00-\x1f\x7f]/.test(v)
+            ? 'A comment is one line of text' : '';
+      },
+    },
+  };
+
+  // ---- one value, or a list of them -----------------------------------
+
+  function words(opts) {
+    var w = opts && opts.words;
+    if (!w) return [];
+    return Array.isArray(w) ? w : String(w).split(/\s+/).filter(Boolean);
+  }
+
+  function split(value) {
+    return value.split(/[\s,;]+/).filter(Boolean);
+  }
+
+  // What the field holds once it is left: trimmed, separators made one.
+  function tidy(type, value, opts) {
+    var t = TYPES[type];
+    if (!t || t.raw) return value;
+    var one = function (v) {
+      v = v.trim();
+      if (!t.keepCase && !t.whole && type !== 'ifname' && type !== 'ident' &&
+          type !== 'path') {
+        v = v.toLowerCase();
+      }
+      return t.tidy ? t.tidy(v) : v;
+    };
+    if (opts && opts.list && !t.whole) {
+      // A MAC written with spaces would be split: lists of MACs are not
+      // offered, so nothing here needs to guess.
+      return split(value).map(one).join(opts.list === 'comma' ? ', ' : ' ');
+    }
+    return one(value);
+  }
+
+  function validate(type, value, opts) {
+    var t = TYPES[type];
+    if (!t) return '';
+    opts = opts || {};
+    var v = tidy(type, String(value === undefined ? '' : value), opts);
+    if (v === '') {
+      return opts.required ? 'This field is needed' : '';
+    }
+    var extra = words(opts);
+    var items = opts.list && !t.whole ? split(v) : [v];
+    for (var i = 0; i < items.length; i++) {
+      if (extra.indexOf(items[i]) >= 0) continue;
+      var why = t.check(items[i], opts);
+      if (why) return opts.msg || why;
+    }
+    return '';
+  }
+
+  var api = { TYPES: TYPES, validate: validate, tidy: tidy };
+
+  // ---- the page -------------------------------------------------------
+
+  if (typeof document === 'undefined') {
+    if (typeof module !== 'undefined') module.exports = api;
+    root.ConsoleWidgets = api;
+    return;
+  }
+  var doc = document;
+  var count = 0;
+
+  function optsOf(input) {
+    var d = input.dataset;
+    return {
+      list: d.wList || '', min: d.wMin, max: d.wMax, words: d.wWords || '',
+      msg: d.wMsg || '', required: input.required,
+    };
+  }
+
+  function errOf(input) {
+    var fld = input.closest('.c-fld') || input.parentElement;
+    var err = fld.querySelector(':scope > .c-fld-err');
+    if (!err) {
+      err = doc.createElement('small');
+      err.className = 'c-fld-err';
+      err.hidden = true;
+      fld.appendChild(err);
+    }
+    if (!err.id) err.id = 'c-w-err-' + (++count);
+    return err;
+  }
+
+  function show(input, why) {
+    var err = errOf(input);
+    var ids = (input.getAttribute('aria-describedby') || '')
+        .split(/\s+/).filter(function (x) { return x && x !== err.id; });
+    if (why) {
+      err.textContent = why;
+      err.hidden = false;
+      input.setAttribute('aria-invalid', 'true');
+      ids.push(err.id);
+    } else {
+      err.textContent = '';
+      err.hidden = true;
+      input.removeAttribute('aria-invalid');
+    }
+    if (ids.length) input.setAttribute('aria-describedby', ids.join(' '));
+    else input.removeAttribute('aria-describedby');
+  }
+
+  function usable(input) {
+    return !input.disabled && !input.readOnly &&
+           (!input.checkVisibility || input.checkVisibility());
+  }
+
+  // Validate one field as it stands; the refusal, or ''.
+  function judge(input, quiet) {
+    var type = input.dataset.w;
+    if (!TYPES[type] || !usable(input)) { show(input, ''); return ''; }
+    var opts = optsOf(input);
+    var neat = tidy(type, input.value, opts);
+    if (!quiet && neat !== input.value) input.value = neat;
+    var why = validate(type, neat, opts);
+    show(input, why);
+    return why;
+  }
+
+  function dress(input) {
+    var t = TYPES[input.dataset.w];
+    if (!t || input.dataset.wReady) return;
+    input.dataset.wReady = 'true';
+    var set = function (name, value) {
+      if (!input.hasAttribute(name)) input.setAttribute(name, value);
+    };
+    set('inputmode', t.mode);
+    set('autocomplete', 'off');
+    set('autocapitalize', 'none');
+    set('autocorrect', 'off');
+    set('spellcheck', t.spell ? 'true' : 'false');
+    if (t.example && !input.dataset.wList) set('placeholder', t.example);
+    errOf(input);
+    if (input.dataset.w === 'secret' && input.type === 'password') {
+      reveal(input);
+    }
+    // A form the server sent back with what it refused says so at once.
+    if (input.hasAttribute('data-w-judge')) judge(input, true);
+  }
+
+  // A secret can be looked at while it is typed: a button in the field.
+  function reveal(input) {
+    var box = doc.createElement('span');
+    box.className = 'c-fld-box';
+    input.parentNode.insertBefore(box, input);
+    box.appendChild(input);
+    var btn = doc.createElement('button');
+    btn.type = 'button';
+    btn.className = 'c-fld-reveal';
+    btn.textContent = 'Show';
+    btn.setAttribute('aria-pressed', 'false');
+    btn.setAttribute('aria-label', 'Show what is typed');
+    btn.disabled = input.disabled;
+    btn.addEventListener('click', function () {
+      var on = input.type === 'password';
+      input.type = on ? 'text' : 'password';
+      btn.textContent = on ? 'Hide' : 'Show';
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    box.appendChild(btn);
+  }
+
+  function attach(scope) {
+    var list = (scope || doc).querySelectorAll('[data-w]');
+    for (var i = 0; i < list.length; i++) dress(list[i]);
+  }
+
+  // Every field of a scope; focuses the first refused one. True when
+  // nothing is refused.
+  function check(scope) {
+    var list = (scope || doc).querySelectorAll('[data-w]');
+    var first = null;
+    for (var i = 0; i < list.length; i++) {
+      dress(list[i]);
+      if (judge(list[i]) && !first) first = list[i];
+    }
+    if (first) first.focus();
+    return !first;
+  }
+
+  function step(input, by) {
+    var opts = optsOf(input);
+    var lo = bound(opts, 'min', 0);
+    var hi = bound(opts, 'max', 4294967295);
+    var now = isInt(input.value.trim()) ? Number(input.value.trim())
+                                        : (by > 0 ? lo - 1 : lo + 1);
+    input.value = String(Math.min(hi, Math.max(lo, now + by)));
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  function init() {
+    attach(doc);
+    doc.addEventListener('focusout', function (e) {
+      if (e.target.matches && e.target.matches('[data-w]')) judge(e.target);
+    });
+    doc.addEventListener('input', function (e) {
+      var input = e.target;
+      if (!input.matches || !input.matches('[data-w]')) return;
+      // While typing, a refusal goes away as soon as the value is taken
+      // and a new one waits until the field is left.
+      if (input.getAttribute('aria-invalid') === 'true') {
+        var opts = optsOf(input);
+        if (!validate(input.dataset.w, input.value, opts)) show(input, '');
+      }
+    });
+    doc.addEventListener('paste', function (e) {
+      var input = e.target;
+      if (!input.matches || !input.matches('input[data-w]')) return;
+      setTimeout(function () { judge(input); }, 0);
+    });
+    doc.addEventListener('keydown', function (e) {
+      var input = e.target;
+      if (!input.matches || !input.matches('input[data-w]')) return;
+      var type = input.dataset.w;
+      if ((type === 'int' || type === 'port') && !input.dataset.wList &&
+          (e.key === 'ArrowUp' || e.key === 'ArrowDown') && usable(input)) {
+        e.preventDefault();
+        step(input, e.key === 'ArrowUp' ? 1 : -1);
+      }
+    });
+    new MutationObserver(function (records) {
+      for (var i = 0; i < records.length; i++) {
+        var added = records[i].addedNodes;
+        for (var j = 0; j < added.length; j++) {
+          if (added[j].nodeType === 1) attach(added[j].parentNode || doc);
+        }
+      }
+    }).observe(doc.documentElement, { childList: true, subtree: true });
+    doc.documentElement.dataset.widgetsReady = 'true';
+  }
+
+  api.attach = attach;
+  api.check = check;
+  api.judge = judge;
+  root.ConsoleWidgets = api;
+  if (doc.readyState === 'loading') {
+    doc.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,59 @@
+{# The widget gallery: every typed field of assets/console/widgets.js
+   in every state, and the controls that are not typed fields. A
+   product renders it into its console layout in a development build
+   (einheit/ui/widgets/gallery.h has the data); a release routes it
+   nowhere. The markup of each field is the contract of widgets.js. #}
+<div class="c-toolbar">
+  <span class="c-title">Widgets</span>
+  <span class="c-note">development build</span>
+</div>
+<div class="c-content" id="widget-gallery">
+{% for w in widgets %}
+  <div class="c-row">
+    <section class="c-panel" aria-label="{{ w.title }}" data-widget="{{ w.type }}" data-widget-list="{{ w.list }}">
+      <div class="c-panel-head">
+        <svg class="c-ic c-ic-13" aria-hidden="true"><use href="/assets/console/icons.svg#edit"/></svg><span>{{ w.title }}</span>
+        <span class="c-panel-tools">data-w="{{ w.type }}"{% if w.list != "" %} data-w-list="{{ w.list }}"{% endif %}{% if w.min != "" %} data-w-min="{{ w.min }}" data-w-max="{{ w.max }}"{% endif %}{% if w.words != "" %} data-w-words="{{ w.words }}"{% endif %}</span>
+      </div>
+      <div class="c-panel-body c-pad">
+        <div class="c-fields c-fields-states">
+{% for s in w.states %}
+          <label class="c-fld" data-state="{{ s.name }}"><span>{{ w.title }}{% if w.unit != "" %}<small class="c-fld-q">{{ w.unit }}</small>{% endif %}<small class="c-fld-q">{{ s.name }}</small></span>
+{% if w.multiline %}
+            <textarea data-w="{{ w.type }}" rows="3"{% if s.disabled %} disabled{% endif %}{% if s.readonly %} readonly{% endif %}{% if s.focus %} data-w-show="focus"{% endif %}{% if s.judge %} data-w-judge{% endif %}>{{ s.value }}</textarea></label>
+{% else %}
+            <input{% if w.secret %} type="password"{% endif %} data-w="{{ w.type }}" value="{{ s.value }}"{% if w.list != "" %} data-w-list="{{ w.list }}"{% endif %}{% if w.min != "" %} data-w-min="{{ w.min }}" data-w-max="{{ w.max }}"{% endif %}{% if w.words != "" %} data-w-words="{{ w.words }}"{% endif %}{% if s.disabled %} disabled{% endif %}{% if s.readonly %} readonly{% endif %}{% if s.focus %} data-w-show="focus"{% endif %}{% if s.judge %} data-w-judge{% endif %}{% if w.secret and s.judge %} required{% endif %}></label>
+{% endif %}
+{% endfor %}
+        </div>
+      </div>
+    </section>
+  </div>
+{% endfor %}
+  <div class="c-row">
+    <section class="c-panel" aria-label="Choices" data-widget="choices">
+      <div class="c-panel-head">
+        <svg class="c-ic c-ic-13" aria-hidden="true"><use href="/assets/console/icons.svg#list"/></svg><span>Choices</span>
+        <span class="c-panel-tools">select, .c-seg, .c-tick, [data-file]</span>
+      </div>
+      <div class="c-panel-body c-pad">
+        <div class="c-fields c-fields-states">
+          <label class="c-fld"><span>Protocol</span>
+            <select><option>any</option><option selected>tcp</option><option>udp</option><option>icmp</option></select></label>
+          <label class="c-fld"><span>Protocol<small class="c-fld-q">disabled</small></span>
+            <select disabled><option>tcp</option></select></label>
+          <div class="c-fld"><span>Transport</span>
+            <span class="c-seg" role="group" aria-label="Transport"><button type="button" aria-pressed="true">udp</button><button type="button" aria-pressed="false">tcp</button></span></div>
+          <div class="c-fld"><span>Serve</span>
+            <label class="c-tick"><input type="checkbox" checked><span>Serve NTP</span></label></div>
+          <div class="c-fld"><span>File</span>
+            <div class="c-file" data-file>
+              <button type="button" class="c-btn" data-file-choose><svg class="c-ic c-ic-13" aria-hidden="true"><use href="/assets/console/icons.svg#upload"/></svg>Choose file</button>
+              <input type="file" tabindex="-1" aria-label="File">
+              <span class="c-file-name" data-file-name data-empty="true">No file chosen</span>
+            </div></div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>

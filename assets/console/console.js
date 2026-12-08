@@ -1281,6 +1281,15 @@
     var scope = el.closest('[data-post-scope]') || form || doc;
     var errorBox = $('[data-error]', scope) || $('[data-error]');
     if (errorBox) errorBox.hidden = true;
+    // A typed field that refuses its value says so where it stands
+    // (widgets.js), and nothing is sent. A button that removes or
+    // discards sends no field of the form and is not held by them.
+    var fields = form || (scope !== doc ? scope : null);
+    if (fields && window.ConsoleWidgets && !el.dataset.confirm &&
+        !el.hasAttribute('data-w-skip') &&
+        !window.ConsoleWidgets.check(fields)) {
+      return;
+    }
     el.disabled = true;
     function refused(text) {
       el.disabled = false;

@@ -249,3 +249,24 @@ gtest_discover_tests(test_redirect
   DISCOVERY_TIMEOUT 10
   PROPERTIES TIMEOUT 60
 )
+
+# The typed fields' validators against the vectors the browser's are
+# tested with.
+add_executable(test_widgets test_widgets.cc)
+target_include_directories(test_widgets PRIVATE ${PROJECT_SOURCE_DIR})
+target_compile_definitions(test_widgets
+  PRIVATE
+    EINHEIT_UI_FRAMEWORK_TEMPLATES_DIR="${PROJECT_SOURCE_DIR}/templates"
+    EINHEIT_UI_FRAMEWORK_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets"
+    EINHEIT_UI_WIDGET_VECTORS="${PROJECT_SOURCE_DIR}/tests/widget_vectors.json"
+)
+target_link_libraries(test_widgets
+  PRIVATE
+    einheit_ui
+    GTest::gtest
+    GTest::gtest_main
+)
+gtest_discover_tests(test_widgets
+  DISCOVERY_TIMEOUT 10
+  PROPERTIES TIMEOUT 30
+)

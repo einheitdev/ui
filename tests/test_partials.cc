@@ -81,6 +81,8 @@ TEST(ConsoleLayout, RendersTheShellWithItsNavigationAndStatusBar) {
         "/assets/console/console.css", "/assets/console/console.js",
         // Pickers and long lists, on every console page.
         "/assets/console/select.js",
+        // Typed fields, on every console page.
+        "/assets/console/widgets.js",
         "name=\"csrf\" value=\"tok\"", "data-theme-toggle", "data-clock",
         "data-live-show=\"pending\" hidden", ">AB<"}) {
     EXPECT_NE(out->find(want), std::string::npos) << want;

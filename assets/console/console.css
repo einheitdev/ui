@@ -1710,6 +1710,8 @@ body.c-auth::before {
   }
   .c-content .c-row > .c-panel:has(.c-stack) { height: 72vh; }
   .c-content .c-row > .c-panel[data-inspector] { max-height: none; }
+  /* A form is as high as it is: its buttons are never scrolled away. */
+  .c-content .c-row > .c-panel.c-panel-form { max-height: none; }
 }
 @media (max-width: 900px) {
   .c-pending { flex-wrap: wrap; }
@@ -2015,6 +2017,67 @@ body[data-dragging="true"], body[data-dragging="true"] * {
   font-family: var(--c-mono);
   font-size: var(--c-fs-sm);
 }
+/* ---- typed fields (widgets.js) ---------------------------------- */
+
+/* The refusal of a field: its third fixed place, under the control. */
+.c-fld-err {
+  font-size: var(--c-fs-xs);
+  line-height: 1.4;
+  color: var(--c-red-text);
+}
+.c-fld-err[hidden] { display: none; }
+.c-fld input[aria-invalid="true"], .c-fld textarea[aria-invalid="true"],
+.c-fld select[aria-invalid="true"] {
+  border-color: var(--c-red);
+}
+.c-fld input[aria-invalid="true"]:focus,
+.c-fld textarea[aria-invalid="true"]:focus {
+  border-color: var(--c-red);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--c-red) 28%, transparent);
+}
+.c-fld input:disabled, .c-fld select:disabled, .c-fld textarea:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.c-fld input:read-only:not([type="checkbox"]):not([type="file"]),
+.c-fld textarea:read-only {
+  border-style: dashed;
+  background: transparent;
+  color: var(--c-text2);
+}
+/* The gallery draws a field as it looks with the focus in it. */
+.c-fld [data-w-show="focus"] {
+  border-color: var(--c-blue);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--c-blue) 28%, transparent);
+}
+/* A secret and the button that shows it. */
+.c-fld-box { position: relative; display: flex; }
+.c-fld-box > input { padding-right: 58px; }
+.c-fld-reveal {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  bottom: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--c-muted);
+  font-family: var(--c-sans);
+  font-size: var(--c-fs-xs);
+  font-weight: 600;
+  line-height: normal;
+  cursor: pointer;
+}
+.c-app .c-fld-reveal { font-family: var(--c-sans); font-size: var(--c-fs-xs);
+                       font-weight: 600; color: var(--c-muted); }
+.c-fld-reveal:hover { background: var(--c-panel2); }
+/* The gallery: every state of a field side by side, three to a row,
+ * one to a row on a phone. */
+.c-fields-states > .c-fld { flex: 1 1 30%; }
 /* A field of several lines: a certificate, a list. */
 .c-fld textarea {
   width: 100%;
