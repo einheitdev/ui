@@ -34,6 +34,12 @@
 //                            one: its buttons carry data-value, the
 //                            pressed one is the value, and a click
 //                            raises `console:choice` {name, value}.
+//   [data-file]              a file control: the console's button
+//                            ([data-file-choose]) opens the input's
+//                            own dialog, [data-file-name] says which
+//                            file was chosen, and a file dropped on
+//                            the control is chosen. The input raises
+//                            `change` as it always did.
 //   time[data-ts]            a moment, in epoch seconds, written the
 //                            way the user asked for it (relative or
 //                            absolute, the browser's zone or UTC);
@@ -1038,6 +1044,7 @@
         var pick = make('input', 'c-dialog-file');
         pick.type = 'file';
         pick.setAttribute('aria-label', 'Fill from a file');
+        pick.tabIndex = -1;
         pick.addEventListener('change', function () {
           var file = pick.files && pick.files[0];
           if (!file) return;
@@ -1048,7 +1055,18 @@
           };
           reader.readAsText(file);
         });
-        label.appendChild(pick);
+        var control = make('span', 'c-file');
+        control.dataset.file = '';
+        var choose = make('button', 'c-btn', 'Choose file');
+        choose.type = 'button';
+        choose.dataset.fileChoose = '';
+        var shown = make('span', 'c-file-name', 'No file chosen');
+        shown.dataset.fileName = '';
+        shown.dataset.empty = 'true';
+        control.appendChild(choose);
+        control.appendChild(pick);
+        control.appendChild(shown);
+        label.appendChild(control);
       }
       var note = make('small', 'c-dialog-note', f.hint || '');
       note.id = id + '-n' + i;
@@ -1435,6 +1453,60 @@
     box.appendChild(btn);
   }
 
+  // ---- the file control ----------------------------------------------
+
+  function fileNamed(control) {
+    var input = $('input[type="file"]', control);
+    var name = $('[data-file-name]', control);
+    if (!input || !name) return;
+    var file = input.files && input.files[0];
+    name.textContent = file ? file.name
+        : (name.dataset.none || 'No file chosen');
+    name.dataset.empty = file ? 'false' : 'true';
+  }
+
+  function initFiles() {
+    doc.addEventListener('click', function (e) {
+      var choose = e.target.closest('[data-file-choose]');
+      if (!choose) return;
+      var control = choose.closest('[data-file]');
+      var input = control && $('input[type="file"]', control);
+      if (!input) return;
+      e.preventDefault();
+      input.click();
+    });
+    doc.addEventListener('change', function (e) {
+      if (!e.target.matches || !e.target.matches('input[type="file"]')) {
+        return;
+      }
+      var control = e.target.closest('[data-file]');
+      if (control) fileNamed(control);
+    });
+    ['dragenter', 'dragover'].forEach(function (kind) {
+      doc.addEventListener(kind, function (e) {
+        var control = e.target.closest && e.target.closest('[data-file]');
+        if (!control) return;
+        e.preventDefault();
+        control.dataset.over = 'true';
+      });
+    });
+    ['dragleave', 'drop'].forEach(function (kind) {
+      doc.addEventListener(kind, function (e) {
+        var control = e.target.closest && e.target.closest('[data-file]');
+        if (!control) return;
+        control.dataset.over = 'false';
+        if (kind !== 'drop') return;
+        e.preventDefault();
+        var input = $('input[type="file"]', control);
+        var files = e.dataTransfer && e.dataTransfer.files;
+        if (!input || !files || !files.length) return;
+        input.files = files;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    });
+    $$('[data-file]').forEach(fileNamed);
+  }
+
   function initBanners() {
     var page = $('.c-main');
     if (!page) return;
@@ -1588,6 +1660,7 @@
     initTips();
     initPopovers();
     initBanners();
+    initFiles();
     doc.addEventListener('keydown', onKey);
     doc.addEventListener('click', onClick);
     doc.addEventListener('submit', function (e) {

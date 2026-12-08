@@ -647,6 +647,7 @@ body.c-app {
 .c-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   min-height: var(--c-ctl-h);
   padding: 0 var(--c-ctl-pad);
@@ -660,6 +661,21 @@ body.c-app {
   white-space: nowrap;
   cursor: pointer;
 }
+/* A <button> takes its font from `.c-app button` (font: inherit),
+ * which outranks `.c-btn`: it then had the weight, the size and the
+ * line height of wherever it stood, and a link beside it did not. The
+ * face is said again here, above that rule. The line height is the
+ * font's own, so that the words have no leading to be split unevenly
+ * and sit in the middle of the button. */
+.c-app .c-btn {
+  font-family: var(--c-sans);
+  font-size: var(--c-fs-sm);
+  font-weight: 600;
+  line-height: normal;
+}
+/* A button's icon is drawn in the button's own colour, wherever the
+ * button stands. */
+.c-app .c-btn > .c-ic, .c-app .c-ibtn > .c-ic { color: inherit; }
 .c-btn:hover { background: var(--c-hover); }
 .c-btn-solid {
   background: var(--c-solid-bg);
@@ -780,7 +796,7 @@ body.c-app {
   color: var(--c-text2);
   white-space: nowrap;
 }
-.c-panel-head .c-ic { color: var(--c-muted); }
+.c-panel-head > .c-ic { color: var(--c-muted); }
 .c-panel-head > span:first-of-type { flex: none; }
 .c-panel-tools {
   flex: 0 1 auto;
@@ -1128,15 +1144,15 @@ body.c-app {
   color: var(--c-muted);
   font-size: var(--c-fs-sm);
 }
-.c-empty .c-ic { width: 18px; height: 18px; color: var(--c-dim); }
+.c-empty > .c-ic { width: 18px; height: 18px; color: var(--c-dim); }
 .c-empty strong {
   color: var(--c-text);
   font-weight: 600;
   font-size: var(--c-fs);
 }
 .c-empty[data-state="bad"] strong { color: var(--c-red-text); }
-.c-empty[data-state="bad"] .c-ic { color: var(--c-red-text); }
-.c-empty[data-state="warn"] .c-ic { color: var(--c-amber); }
+.c-empty[data-state="bad"] > .c-ic { color: var(--c-red-text); }
+.c-empty[data-state="warn"] > .c-ic { color: var(--c-amber); }
 .c-empty p { margin: 0; max-width: 62ch; line-height: 1.5; }
 .c-empty code, .c-inline-code {
   padding: 1px 5px;
@@ -1945,7 +1961,25 @@ body[data-dragging="true"], body[data-dragging="true"] * {
 }
 .c-fld[hidden] { display: none; }
 .c-fld-wide { flex-basis: 100%; }
-.c-fld > span { font-size: var(--c-fs-xs); color: var(--c-muted); }
+/* A field's name is one line, whatever the field's width: the names
+ * of a row stand on one line and the controls under them on one. A
+ * name is a word or two; what it cannot say is behind the form's "i"
+ * or in the qualifier beside it. */
+.c-fld > span {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--c-fs-xs);
+  line-height: 18px;
+  height: 18px;
+  color: var(--c-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* What a value has to be, beside the field's name: a unit, a range,
+ * "optional". */
+.c-fld-q { margin-left: 6px; color: var(--c-dim); }
+.c-fld-q::before { content: "\00B7"; margin-right: 6px; }
 /* A line under a field that says what the field is: for a form whose
  * fields are named by the product's own words (a kind of flow). */
 .c-fld-note { font-size: var(--c-fs-xs); color: var(--c-muted); }
@@ -1967,6 +2001,43 @@ body[data-dragging="true"], body[data-dragging="true"] * {
 }
 .c-select { width: auto; }
 .c-form-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Choosing a file: a button of the console's own and the chosen
+ * file's name beside it, in place of the browser's control. The
+ * input itself is there for the keyboard and for a dropped file and
+ * is not drawn. console.js: [data-file]. */
+.c-file {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: var(--c-ctl-h);
+  border-radius: var(--c-rs);
+}
+.c-file > .c-btn { flex: none; }
+.c-file > input[type="file"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.c-file-name {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--c-mono);
+  font-size: var(--c-fs-sm);
+  color: var(--c-text);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.c-file-name[data-empty="true"] {
+  font-family: var(--c-sans);
+  color: var(--c-muted);
+}
+.c-file[data-over="true"] {
+  outline: 2px dashed var(--c-blue);
+  outline-offset: 4px;
+}
 .c-form-actions [hidden] { display: none; }
 .c-form-label {
   display: flex;
@@ -2025,8 +2096,19 @@ body[data-dragging="true"], body[data-dragging="true"] * {
 }
 .c-list li[data-go] { cursor: pointer; }
 .c-list li[data-go]:hover { background: var(--c-hover); }
-.c-list .c-sub { color: var(--c-dim); margin-left: auto; white-space: nowrap; }
-.c-list li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.c-list li { flex-wrap: wrap; }
+.c-list .c-sub {
+  min-width: 0;
+  margin-left: auto;
+  color: var(--c-dim);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.c-list li > span:first-child {
+  flex: 1 1 14em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 @container page (max-width: 860px) {
   .c-content .c-col { flex: none; }
 }
@@ -2286,6 +2368,16 @@ th[aria-sort="descending"] .c-th-sort { color: var(--c-text); }
 
 /* A panel as high as what it holds, beside one that takes the rest. */
 .c-col > .c-panel.c-panel-fit { flex: 0 1 auto; }
+/* A panel that is a form (an apply, with its buttons) is as high as
+ * the form and is never squeezed: a squeezed one scrolled, and cut its
+ * buttons off at its own border. The column scrolls instead, and the
+ * panel beside it keeps room for three rows. */
+.c-col > .c-panel.c-panel-form { flex: none; }
+.c-panel-form > .c-panel-body { overflow: visible; }
+.c-col:has(> .c-panel-form) { overflow-y: auto; }
+.c-col:has(> .c-panel-form) > .c-panel:not(.c-panel-form) {
+  min-height: calc(var(--c-head-h) + 3 * var(--c-row-h));
+}
 @media (max-width: 900px) {
   .c-toolbar .c-picker { flex: 1 1 140px; }
   .c-toolbar .c-picker-btn { width: 100%; }
@@ -2822,7 +2914,7 @@ th[aria-sort="descending"] .c-th-sort { color: var(--c-text); }
   font-weight: 600;
   color: var(--c-text2);
 }
-.c-panel-sub .c-ic { color: var(--c-muted); }
+.c-panel-sub > .c-ic { color: var(--c-muted); }
 .c-hint.c-pad { margin: 0; padding: var(--c-pad-y) var(--c-pad); }
 .c-word-ic { display: inline-flex; align-items: center; gap: 5px; }
 /* Two panels abreast where there is room for both to be read, one
