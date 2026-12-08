@@ -182,6 +182,62 @@ TEST(ConsoleAssets, CompactChangesOnlyDensityTokens) {
   EXPECT_EQ(block.find("--c-touch"), std::string::npos);
 }
 
+TEST(ConsoleAssets, AButtonHasOneFaceWhateverElementItIs) {
+  const auto css = ReadAsset("console/console.css");
+  const auto at = css.find("\n.c-app .c-btn {");
+  ASSERT_NE(at, std::string::npos);
+  const auto block = css.substr(at, css.find('}', at) - at);
+  // Above `.c-app button { font: inherit }`, which outranks `.c-btn`:
+  // a <button> and a link of the class look the same.
+  for (const char *want : {"font-family:", "font-size:", "font-weight: 600",
+                           "line-height: normal"}) {
+    EXPECT_NE(block.find(want), std::string::npos) << want;
+  }
+  // The content is centred, and the icon has the button's colour.
+  EXPECT_NE(css.find("justify-content: center;\n  gap: 6px;"),
+            std::string::npos);
+  EXPECT_NE(css.find(".c-app .c-btn > .c-ic, .c-app .c-ibtn > .c-ic "
+                     "{ color: inherit; }"),
+            std::string::npos);
+  // A container colours its own icon, not those of what it holds.
+  EXPECT_NE(css.find(".c-panel-head > .c-ic {"), std::string::npos);
+  EXPECT_EQ(css.find(".c-panel-head .c-ic {"), std::string::npos);
+  EXPECT_EQ(css.find(".c-empty .c-ic {"), std::string::npos);
+}
+
+TEST(ConsoleAssets, AFieldsNameIsOneLineAndAFormPanelIsNotSqueezed) {
+  const auto css = ReadAsset("console/console.css");
+  const auto at = css.find(".c-fld > span:first-child {");
+  ASSERT_NE(at, std::string::npos);
+  const auto block = css.substr(at, css.find('}', at) - at);
+  for (const char *want :
+       {"white-space: nowrap", "text-overflow: ellipsis", "height: 18px"}) {
+    EXPECT_NE(block.find(want), std::string::npos) << want;
+  }
+  EXPECT_NE(css.find(".c-fld-q {"), std::string::npos);
+  EXPECT_NE(css.find(".c-col > .c-panel.c-panel-form { flex: none; }"),
+            std::string::npos);
+  // The setup and login cards: a label and its hint share one line.
+  const auto label = css.find(".c-field label {");
+  ASSERT_NE(label, std::string::npos);
+  EXPECT_NE(css.substr(label, css.find('}', label) - label)
+                .find("white-space: nowrap"),
+            std::string::npos);
+}
+
+TEST(ConsoleAssets, AFileIsChosenWithTheConsolesOwnControl) {
+  const auto css = ReadAsset("console/console.css");
+  const auto js = ReadAsset("console/console.js");
+  EXPECT_NE(css.find(".c-file {"), std::string::npos);
+  EXPECT_NE(css.find(".c-file-name[data-empty=\"true\"] {"),
+            std::string::npos);
+  for (const char *want :
+       {"[data-file-choose]", "[data-file-name]", "function initFiles()",
+        "'drop'", "No file chosen"}) {
+    EXPECT_NE(js.find(want), std::string::npos) << want;
+  }
+}
+
 TEST(ConsoleAssets, EveryPaletteNamesEveryColourAndBothActionColours) {
   const auto css = ReadAsset("console/console.css");
   const auto block_of = [&](const std::string &head) {

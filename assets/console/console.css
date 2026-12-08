@@ -1527,15 +1527,35 @@ body.c-auth::before {
   color: var(--c-muted);
 }
 .c-field { margin-top: 14px; }
+/* A field's name and, at the far end of the same line, its hint: the
+ * name is never broken, and a hint too long for the line is cut. */
 .c-field label {
   display: flex;
   justify-content: space-between;
+  gap: 12px;
   margin-bottom: 6px;
   font-size: var(--c-fs-sm);
   font-weight: 600;
   color: var(--c-text2);
+  white-space: nowrap;
 }
-.c-field-hint { font-weight: 400; color: var(--c-amber); }
+.c-field-hint {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 400;
+  color: var(--c-amber);
+  text-overflow: ellipsis;
+}
+/* What a card explains only to whoever asks: closed until opened, and
+ * it needs no script. */
+.c-auth-more { margin-top: 16px; font-size: var(--c-fs-sm); }
+.c-auth-more summary {
+  color: var(--c-muted);
+  cursor: pointer;
+  text-decoration: underline;
+}
+.c-auth-more summary:hover { color: var(--c-text); }
+.c-auth-more p { margin: 8px 0 0; color: var(--c-text2); line-height: 1.5; }
 .c-field-hint[hidden] { display: none; }
 .c-field-box { position: relative; display: flex; }
 .c-field input {
@@ -1946,6 +1966,8 @@ body[data-dragging="true"], body[data-dragging="true"] * {
   flex-direction: column;
   gap: var(--c-gap);
 }
+/* A form in a body that is already inset brings no second inset. */
+.c-pad > .c-form { padding: 0; }
 .c-fields {
   display: flex;
   flex-wrap: wrap;
@@ -1965,14 +1987,13 @@ body[data-dragging="true"], body[data-dragging="true"] * {
  * of a row stand on one line and the controls under them on one. A
  * name is a word or two; what it cannot say is behind the form's "i"
  * or in the qualifier beside it. */
-.c-fld > span {
+.c-fld > span { font-size: var(--c-fs-xs); color: var(--c-muted); }
+.c-fld > span:first-child {
   display: block;
   min-width: 0;
   overflow: hidden;
-  font-size: var(--c-fs-xs);
   line-height: 18px;
   height: 18px;
-  color: var(--c-muted);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -1994,7 +2015,22 @@ body[data-dragging="true"], body[data-dragging="true"] * {
   font-family: var(--c-mono);
   font-size: var(--c-fs-sm);
 }
-.c-fld input:focus, .c-fld select:focus, .c-select:focus {
+/* A field of several lines: a certificate, a list. */
+.c-fld textarea {
+  width: 100%;
+  min-height: calc(3 * var(--c-ctl-h));
+  padding: 8px var(--c-ctl-pad);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--c-rs);
+  background: var(--c-bg);
+  color: var(--c-text);
+  font-family: var(--c-mono);
+  font-size: var(--c-fs-sm);
+  line-height: 1.5;
+  resize: vertical;
+}
+.c-fld input:focus, .c-fld select:focus, .c-select:focus,
+.c-fld textarea:focus {
   outline: 0;
   border-color: var(--c-blue);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--c-blue) 28%, transparent);
@@ -2011,6 +2047,7 @@ body[data-dragging="true"], body[data-dragging="true"] * {
   gap: 12px;
   min-width: 0;
   min-height: var(--c-ctl-h);
+  margin-bottom: var(--c-pad-y);
   border-radius: var(--c-rs);
 }
 .c-file > .c-btn { flex: none; }
