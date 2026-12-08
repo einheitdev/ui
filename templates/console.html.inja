@@ -34,6 +34,9 @@
      meta.console.settings
                     optional: {href, label} of the product's settings
                     page, linked from the account menu.
+     meta.console.styles
+                    optional: stylesheets of the product's own that
+                    every page loads, after the console's.
    A page of its own supplies `<div class="c-toolbar">` and
    `<div class="c-content">`. #}
 <head>
@@ -68,6 +71,11 @@
 {% endif %}
   <link rel="stylesheet" href="/assets/uplot.min.css">
   <link rel="stylesheet" href="/assets/console/console.css">
+{% if existsIn(meta.console, "styles") %}
+{% for href in meta.console.styles %}
+  <link rel="stylesheet" href="{{ href }}">
+{% endfor %}
+{% endif %}
   <script src="/assets/uplot.min.js" defer></script>
 {% if existsIn(meta, "htmx") and meta.htmx %}
   <script src="/assets/htmx.min.js" defer></script>

@@ -133,6 +133,24 @@ TEST(ConsoleLayout, WithoutStoredPreferencesTheThemeIsTheBrowsersOwn) {
   EXPECT_EQ(out->find("c-menu-settings"), std::string::npos);
 }
 
+TEST(ConsoleLayout, AProductsOwnStylesheetsComeAfterTheConsoles) {
+  auto eng = MakeFrameworkEngine();
+  auto console = ConsoleMeta();
+  console["styles"] = {"/brand/tools.css", "/brand/x\"y.css"};
+  auto out = eng.Render("console", ConsoleCtx(console));
+  ASSERT_TRUE(out.has_value()) << out.error().message;
+  const auto own = out->find("<link rel=\"stylesheet\" "
+                             "href=\"/brand/tools.css\">");
+  ASSERT_NE(own, std::string::npos);
+  EXPECT_LT(out->find("/assets/console/console.css"), own);
+  // An attribute, so escaped.
+  EXPECT_NE(out->find("href=\"/brand/x&quot;y.css\""), std::string::npos);
+  // None named, none loaded.
+  auto plain = eng.Render("console", ConsoleCtx(ConsoleMeta()));
+  ASSERT_TRUE(plain.has_value());
+  EXPECT_EQ(plain->find("/brand/"), std::string::npos);
+}
+
 TEST(ConsoleLayout, AStoredThemeAndDensityAreOnTheFirstByteOfThePage) {
   auto eng = MakeFrameworkEngine();
   struct Case {
