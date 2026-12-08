@@ -14,6 +14,8 @@
 #include <string_view>
 #include <vector>
 
+#include "einheit/ui/numbers.h"
+
 namespace einheit::ui::widgets {
 
 /// What a field says about itself beside its type: the `data-w-*`
@@ -32,6 +34,15 @@ struct FieldOptions {
   std::string msg;
   /// Whether an empty field is refused.
   bool required = false;
+  /// What a number (`int`) takes beside digits (`data-w-units`): ""
+  /// (nothing: a VLAN id, an option number), "group" (the thousands
+  /// apart), "si" (and 1.5k, 2M), "bytes" (and 64KiB, 64kB). Such a
+  /// field is tidied to the plain integer it reads as.
+  std::string units;
+  /// How the person who types reads numbers: their thousands
+  /// separator decides a "." or "," that could be either, and their
+  /// choice of bytes what a bare k is in a byte field.
+  numbers::NumberFormat number_format;
 };
 
 /// The types a field can have (`data-w`), in the order of widgets.js.

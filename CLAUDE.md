@@ -68,7 +68,13 @@ cpp-httplib (for adapter HTTP clients), GoogleTest.
     (`src/stream.cc` shows how); see `auth/gate.h` for why.
   - `static_files.h` — safe `/assets` mount
   - `adapter.h` — `ProductUiAdapter` contract
-  - `render/template_engine.h` — inja wrapper
+  - `render/template_engine.h` — inja wrapper; every template has
+    `num(v[, kind])`, `numexact(v[, kind])` and `numtext(v)`
+  - `numbers.h` — the number formatter and reader, per request in the
+    reader's format (`numbers::Current`, set by the product with
+    `SetProvider`; the gate starts and ends a request); its twin is
+    `assets/console/numbers.js`, both held to
+    `tests/number_vectors.json` (ctest runs the script under node)
   - `render/escape.h` — HTML/attr/URL escapers
 - `src/` — implementations mirror headers
 - `templates/` — shared inja partials (`layout`, `partials/card`,

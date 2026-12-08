@@ -133,6 +133,51 @@ TEST(ConsoleLayout, WithoutStoredPreferencesTheThemeIsTheBrowsersOwn) {
   EXPECT_EQ(out->find("c-menu-settings"), std::string::npos);
 }
 
+TEST(ConsoleLayout, AProductsOwnStylesheetsComeAfterTheConsoles) {
+  auto eng = MakeFrameworkEngine();
+  auto console = ConsoleMeta();
+  console["styles"] = {"/brand/tools.css", "/brand/x\"y.css"};
+  auto out = eng.Render("console", ConsoleCtx(console));
+  ASSERT_TRUE(out.has_value()) << out.error().message;
+  const auto own = out->find("<link rel=\"stylesheet\" "
+                             "href=\"/brand/tools.css\">");
+  ASSERT_NE(own, std::string::npos);
+  EXPECT_LT(out->find("/assets/console/console.css"), own);
+  // An attribute, so escaped.
+  EXPECT_NE(out->find("href=\"/brand/x&quot;y.css\""), std::string::npos);
+  // None named, none loaded.
+  auto plain = eng.Render("console", ConsoleCtx(ConsoleMeta()));
+  ASSERT_TRUE(plain.has_value());
+  EXPECT_EQ(plain->find("/brand/"), std::string::npos);
+}
+
+TEST(ConsoleLayout, AProductsTopBarButtonsAndScripts) {
+  auto eng = MakeFrameworkEngine();
+  auto console = ConsoleMeta();
+  console["tools"] = {{{"id", "c-term-button"},
+                       {"icon", "code"},
+                       {"label", "Terminal"},
+                       {"key", "Ctrl `"},
+                       {"data", {{"terminal-user", "ada\"><x"}}}}};
+  console["scripts"] = {"/brand/terminal.js"};
+  auto out = eng.Render("console", ConsoleCtx(console));
+  ASSERT_TRUE(out.has_value()) << out.error().message;
+  EXPECT_NE(out->find("id=\"c-term-button\" aria-label=\"Terminal\" "
+                      "title=\"Terminal (Ctrl `)\""),
+            std::string::npos);
+  EXPECT_NE(out->find("icons.svg#code"), std::string::npos);
+  // A value is an attribute's, so escaped.
+  EXPECT_NE(out->find("data-terminal-user=\"ada&quot;&gt;&lt;x\""),
+            std::string::npos);
+  // Beside the account, before it.
+  EXPECT_LT(out->find("c-term-button"), out->find("c-avatar"));
+  EXPECT_NE(out->find("<script src=\"/brand/terminal.js\" defer>"),
+            std::string::npos);
+  auto plain = eng.Render("console", ConsoleCtx(ConsoleMeta()));
+  ASSERT_TRUE(plain.has_value());
+  EXPECT_EQ(plain->find("c-top-tool"), std::string::npos);
+}
+
 TEST(ConsoleLayout, AStoredThemeAndDensityAreOnTheFirstByteOfThePage) {
   auto eng = MakeFrameworkEngine();
   struct Case {

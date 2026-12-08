@@ -12,6 +12,8 @@
 #include <inja/inja.hpp>
 #include <spdlog/spdlog.h>
 
+#include "einheit/ui/numbers.h"
+
 namespace einheit::ui::render {
 
 struct TemplateEngine::Impl {
@@ -24,6 +26,48 @@ namespace {
 auto MakeError(TemplateError code, std::string msg)
     -> Error<TemplateError> {
   return Error<TemplateError>{code, std::move(msg)};
+}
+
+// A template's number as decimal text: a JSON integer or double, or a
+// string that already is one.
+auto NumberText(const nlohmann::json &v) -> std::string {
+  if (v.is_number_unsigned()) return numbers::Text(v.get<std::uint64_t>());
+  if (v.is_number_integer()) return numbers::Text(v.get<std::int64_t>());
+  if (v.is_number_float()) return numbers::Text(v.get<double>());
+  if (v.is_string()) return v.get<std::string>();
+  return "";
+}
+
+auto KindArg(const inja::Arguments &args) -> numbers::Kind {
+  return args.size() > 1 && args[1]->is_string()
+             ? numbers::KindOf(args[1]->get<std::string>())
+             : numbers::Kind::kCount;
+}
+
+// The number callbacks every template has, all in the format of the
+// request being rendered (numbers::Current):
+//   num(v[, kind])       the number as its reader chose
+//   numexact(v[, kind])  the whole value
+//   numtext(v)           decimal text, for data-n
+// kind is count (the default), rate, bytes or bits. A page writes a
+// number as
+//   <span class="c-num" data-n="{{ numtext(v) }}" data-nk="rate">
+//     {{ num(v, "rate") }}</span>
+// so that the browser can write it again (numbers.js).
+void AddNumberCallbacks(inja::Environment *env) {
+  for (const int arity : {1, 2}) {
+    env->add_callback("num", arity, [](inja::Arguments &args) {
+      return numbers::Format(NumberText(*args[0]), KindArg(args),
+                             numbers::Current());
+    });
+    env->add_callback("numexact", arity, [](inja::Arguments &args) {
+      return numbers::Exact(NumberText(*args[0]), KindArg(args),
+                            numbers::Current());
+    });
+  }
+  env->add_callback("numtext", 1, [](inja::Arguments &args) {
+    return NumberText(*args[0]);
+  });
 }
 
 }  // namespace
@@ -47,6 +91,7 @@ TemplateEngine::TemplateEngine(TemplateEngineConfig cfg)
         }
         return impl_->env.parse_template(*resolved);
       });
+  AddNumberCallbacks(&impl_->env);
 }
 
 TemplateEngine::~TemplateEngine() = default;

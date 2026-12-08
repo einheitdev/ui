@@ -639,14 +639,220 @@
  {
   "type": "int",
   "value": "1 000",
-  "ok": true,
-  "tidy": "1000"
+  "ok": false,
+  "why": "1 000 is not a number from 0 to 4294967295"
  },
  {
   "type": "int",
-  "value": "1_000,000",
+  "value": "1,000",
+  "ok": false
+ },
+ {
+  "type": "int",
+  "value": "1 000",
   "ok": true,
-  "tidy": "1000000"
+  "tidy": "1000",
+  "opts": {
+   "units": "group"
+  }
+ },
+ {
+  "type": "int",
+  "value": "1_000_000",
+  "ok": true,
+  "tidy": "1000000",
+  "opts": {
+   "units": "group"
+  }
+ },
+ {
+  "type": "int",
+  "value": "86.400",
+  "ok": true,
+  "tidy": "86400",
+  "opts": {
+   "units": "group",
+   "min": 1,
+   "max": 2592000
+  }
+ },
+ {
+  "type": "int",
+  "value": "86\u202f400",
+  "ok": true,
+  "tidy": "86400",
+  "opts": {
+   "units": "group"
+  }
+ },
+ {
+  "type": "int",
+  "value": "30k",
+  "ok": false,
+  "why": "30k is not a number from 1 to 2592000",
+  "opts": {
+   "units": "group",
+   "min": 1,
+   "max": 2592000
+  }
+ },
+ {
+  "type": "int",
+  "value": "120k",
+  "ok": false,
+  "opts": {
+   "min": 1,
+   "max": 4094
+  }
+ },
+ {
+  "type": "int",
+  "value": "1.5k",
+  "ok": true,
+  "tidy": "1500",
+  "opts": {
+   "units": "si",
+   "min": 1
+  }
+ },
+ {
+  "type": "int",
+  "value": "100.000",
+  "ok": true,
+  "tidy": "100000",
+  "opts": {
+   "units": "si",
+   "min": 1
+  }
+ },
+ {
+  "type": "int",
+  "value": "100,000",
+  "ok": true,
+  "tidy": "100000",
+  "opts": {
+   "units": "si",
+   "min": 1
+  }
+ },
+ {
+  "type": "int",
+  "value": "2G",
+  "ok": true,
+  "tidy": "2000000000",
+  "opts": {
+   "units": "si",
+   "min": 1
+  }
+ },
+ {
+  "type": "int",
+  "value": "1,5M",
+  "ok": true,
+  "tidy": "1500000",
+  "opts": {
+   "units": "si",
+   "group": "."
+  }
+ },
+ {
+  "type": "int",
+  "value": "1.500k",
+  "ok": true,
+  "tidy": "1500000",
+  "opts": {
+   "units": "si",
+   "group": "."
+  }
+ },
+ {
+  "type": "int",
+  "value": "1.500k",
+  "ok": true,
+  "tidy": "1500",
+  "opts": {
+   "units": "si"
+  }
+ },
+ {
+  "type": "int",
+  "value": "5G",
+  "ok": false,
+  "why": "5000000000 is not a number from 1 to 4294967295",
+  "opts": {
+   "units": "si",
+   "min": 1
+  }
+ },
+ {
+  "type": "int",
+  "value": "1.2345k",
+  "ok": false,
+  "why": "1.2345k is not a number from 1 to 4294967295",
+  "opts": {
+   "units": "si",
+   "min": 1
+  }
+ },
+ {
+  "type": "int",
+  "value": "1.5x",
+  "ok": false,
+  "opts": {
+   "units": "si"
+  }
+ },
+ {
+  "type": "int",
+  "value": "rate: {}",
+  "ok": false,
+  "why": "too fast: rate: {}",
+  "opts": {
+   "units": "si",
+   "msg": "too fast: {}"
+  }
+ },
+ {
+  "type": "int",
+  "value": "64KiB",
+  "ok": true,
+  "tidy": "65536",
+  "opts": {
+   "units": "bytes"
+  }
+ },
+ {
+  "type": "int",
+  "value": "64kB",
+  "ok": true,
+  "tidy": "64000",
+  "opts": {
+   "units": "bytes"
+  }
+ },
+ {
+  "type": "int",
+  "value": "64k",
+  "ok": true,
+  "tidy": "64000",
+  "opts": {
+   "units": "bytes",
+   "bytes": "decimal"
+  }
+ },
+ {
+  "type": "int",
+  "value": "64KiB",
+  "ok": false,
+  "opts": {
+   "units": "si"
+  }
+ },
+ {
+  "type": "int",
+  "value": "1.5k",
+  "ok": false,
+  "why": "1.5k is not a number from 0 to 4294967295"
  },
  {
   "type": "int",

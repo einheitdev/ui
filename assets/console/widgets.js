@@ -28,6 +28,15 @@
 //                        an empty field is never refused here unless
 //                        the input is `required`)
 //   data-w-min, -max     bounds of a number, a port or a prefix length
+//   data-w-units="U"     what a number (`int`) takes beside digits:
+//                        "group" (100,000 or 100.000), "si" (that, and
+//                        1.5k, 2M), "bytes" (that, and 64KiB, 64kB).
+//                        Without it a number is digits alone (a VLAN
+//                        id, an option number). Such a field shows the
+//                        number the way the person reads numbers when
+//                        it is not focused and the plain value while
+//                        it is edited; its `value`, a form's data and
+//                        a [data-post] all give the plain integer.
 //   data-w-words="a b"   words the field takes beside its type ("any")
 //   data-w-msg="..."     the refusal to show in place of the type's own
 //                        (the server's sentence, when the page has it);
@@ -179,6 +188,21 @@
            '192.0.2.100-192.0.2.200 or 192.0.2.0/24';
   }
 
+  // How the person reads numbers (numbers.js), with what a field or a
+  // vector says in place of it.
+  function numFormat(opts) {
+    var N = root.ConsoleNumbers;
+    var base = N && N.current ? N.current()
+                              : { style: 'grouped', group: ',',
+                                  bytes: 'binary' };
+    return {
+      style: base.style,
+      group: opts && opts.group !== undefined && opts.group !== null
+          ? opts.group : base.group,
+      bytes: opts && opts.bytes ? opts.bytes : base.bytes,
+    };
+  }
+
   var TYPES = {
     ipv4: {
       mode: 'decimal', example: '192.0.2.1',
@@ -304,7 +328,13 @@
     },
     int: {
       mode: 'numeric', example: '',
-      tidy: function (v) { return v.replace(/[\s_,](?=[0-9])/g, ''); },
+      // 100,000, 1.5k or 64KiB is the integer it reads as; what reads
+      // as none stays as typed, to be refused in the person's words.
+      tidy: function (v, opts) {
+        if (!opts || !opts.units || !root.ConsoleNumbers) return v;
+        var n = root.ConsoleNumbers.parse(v, opts.units, numFormat(opts));
+        return n === null ? v : n;
+      },
       check: function (v, opts) {
         var lo = bound(opts, 'min', 0);
         var hi = bound(opts, 'max', 4294967295);
@@ -558,7 +588,7 @@
           type !== 'path') {
         v = v.toLowerCase();
       }
-      return t.tidy ? t.tidy(v) : v;
+      return t.tidy ? t.tidy(v, opts) : v;
     };
     if (opts && opts.list && !t.whole) {
       // A MAC written with spaces would be split: lists of MACs are not
@@ -604,7 +634,7 @@
     var d = input.dataset;
     return {
       list: d.wList || '', min: d.wMin, max: d.wMax, words: d.wWords || '',
-      msg: d.wMsg || '', required: input.required,
+      msg: d.wMsg || '', required: input.required, units: d.wUnits || '',
     };
   }
 
@@ -663,7 +693,9 @@
     var set = function (name, value) {
       if (!input.hasAttribute(name)) input.setAttribute(name, value);
     };
-    set('inputmode', t.mode);
+    var units = input.dataset.wUnits;
+    // A letter (1.5k, 64KiB) needs a keyboard with letters.
+    set('inputmode', units === 'si' || units === 'bytes' ? 'text' : t.mode);
     set('autocomplete', 'off');
     set('autocapitalize', 'none');
     set('autocorrect', 'off');
@@ -673,8 +705,76 @@
     if (input.dataset.w === 'secret' && input.type === 'password') {
       reveal(input);
     }
+    if (input.dataset.w === 'int' && units && input.tagName === 'INPUT') {
+      numberField(input);
+    }
     // A form the server sent back with what it refused says so at once.
     if (input.hasAttribute('data-w-judge')) judge(input, true);
+  }
+
+  // A number field with units: shown the person's way when it is not
+  // focused (100,000 or 100.0k), the plain value while it is edited, and
+  // its `value` is always the plain integer when it reads as one, so
+  // every reader of the form (a [data-post], a page's own script, a
+  // form's data) sends what the server takes. The text in the box is
+  // the element's own value; `value` on this element is a property of
+  // its own over it.
+  var VALUE = typeof HTMLInputElement !== 'undefined'
+      ? Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')
+      : null;
+
+  function numberField(input) {
+    var N = root.ConsoleNumbers;
+    if (!N || !VALUE || input.wNumber) return;
+    var plain = null;
+    var shown = null;
+    var units = input.dataset.wUnits;
+    function raw() { return VALUE.get.call(input); }
+    function put(v) { VALUE.set.call(input, v); }
+    // `leaving`: the field is being left, whatever activeElement says
+    // while the event is under way.
+    function show(leaving) {
+      plain = null;
+      shown = null;
+      if (leaving !== true && doc.activeElement === input) return;
+      var f = numFormat({});
+      var p = N.parse(raw(), units, f);
+      if (p === null) return;
+      // A field that takes no letter is shown with none.
+      if (units === 'group') f.style = 'grouped';
+      plain = p;
+      shown = N.format(p, units === 'bytes' ? 'bytes' : 'count', f);
+      put(shown);
+    }
+    Object.defineProperty(input, 'value', {
+      configurable: true,
+      get: function () {
+        var r = raw();
+        if (shown !== null && r === shown) return plain;
+        var p = N.parse(r, units, numFormat({}));
+        return p === null ? r : p;
+      },
+      set: function (v) { put(v); show(); },
+    });
+    // focusin and focusout, not focus and blur: a window without the
+    // system's focus, and a script that leaves a field, send only these.
+    input.addEventListener('focusin', function () {
+      if (shown !== null && raw() === shown) put(plain);
+      plain = null;
+      shown = null;
+    });
+    input.addEventListener('focusout', function () { show(true); });
+    input.wNumber = { show: show };
+    show();
+  }
+
+  // Show every number field of a scope again: the person changed how
+  // they read numbers, or a form was reset.
+  function renumber(scope) {
+    var list = (scope || doc).querySelectorAll('input[data-w-units]');
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].wNumber) list[i].wNumber.show();
+    }
   }
 
   // A secret can be looked at while it is typed: a button in the field.
@@ -773,7 +873,21 @@
     doc.addEventListener('close', function (e) {
       if (e.target.tagName === 'DIALOG') clear(e.target);
     }, true);
-    doc.addEventListener('reset', function (e) { clear(e.target); }, true);
+    doc.addEventListener('reset', function (e) {
+      clear(e.target);
+      var form = e.target;
+      setTimeout(function () { renumber(form); }, 0);
+    }, true);
+    // A form posted without a script of its own sends the plain
+    // integer of a number field, not the text it shows.
+    doc.addEventListener('formdata', function (e) {
+      var list = e.target.querySelectorAll('input[data-w-units][name]');
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].wNumber && !list[i].disabled) {
+          e.formData.set(list[i].name, list[i].value);
+        }
+      }
+    });
     doc.addEventListener('keydown', function (e) {
       var input = e.target;
       if (!input.matches || !input.matches('input[data-w]')) return;
@@ -798,6 +912,7 @@
   api.attach = attach;
   api.check = check;
   api.clear = clear;
+  api.renumber = renumber;
   api.judge = judge;
   root.ConsoleWidgets = api;
   if (doc.readyState === 'loading') {
