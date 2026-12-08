@@ -30,7 +30,9 @@
 //   data-w-min, -max     bounds of a number, a port or a prefix length
 //   data-w-words="a b"   words the field takes beside its type ("any")
 //   data-w-msg="..."     the refusal to show in place of the type's own
-//                        (the server's sentence, when the page has it)
+//                        (the server's sentence, when the page has it);
+//                        a {} in it is the value refused (one piece of a
+//                        list), as the server's sentence quotes it
 //   data-w-judge         judge the value the page was sent with, at
 //                        once (a form the server gave back refused)
 //
@@ -254,6 +256,15 @@
               'with a letter';
       },
     },
+    // One name of a device (a DHCP host name): no dots.
+    label: {
+      mode: 'text', example: 'bench-3',
+      check: function (v) {
+        return /^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$/.test(v) ? ''
+            : v + ' is not a name: letters, digits, - and _, starting ' +
+              'with a letter or a digit';
+      },
+    },
     int: {
       mode: 'numeric', example: '',
       tidy: function (v) { return v.replace(/[\s_,](?=[0-9])/g, ''); },
@@ -328,6 +339,7 @@
     var one = function (v) {
       v = v.trim();
       if (!t.keepCase && !t.whole && type !== 'ifname' && type !== 'ident' &&
+          type !== 'label' &&
           type !== 'path') {
         v = v.toLowerCase();
       }
@@ -354,7 +366,9 @@
     for (var i = 0; i < items.length; i++) {
       if (extra.indexOf(items[i]) >= 0) continue;
       var why = t.check(items[i], opts);
-      if (why) return opts.msg || why;
+      // The product's own sentence; a {} in it is the refused value.
+      if (why) return opts.msg ? opts.msg.split('{}').join(items[i])
+                               : why;
     }
     return '';
   }
@@ -516,6 +530,20 @@
     doc.addEventListener('paste', function (e) {
       var input = e.target;
       if (!input.matches || !input.matches('input[data-w]')) return;
+      // A one-line input drops the line breaks of what is pasted, so a
+      // column copied from a table would run together ("4438000"). They
+      // are made separators here (a space), and a single value pasted
+      // with a line break after it loses it.
+      var text = e.clipboardData && e.clipboardData.getData('text/plain');
+      if (text && /[\r\n]/.test(text)) {
+        e.preventDefault();
+        var flat = text.replace(/\s*[\r\n]+\s*/g, ' ').trim();
+        var at = input.selectionStart === null ? input.value.length
+                                                : input.selectionStart;
+        var end = input.selectionEnd === null ? at : input.selectionEnd;
+        input.setRangeText(flat, at, end, 'end');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }
       setTimeout(function () { judge(input); }, 0);
     });
     doc.addEventListener('keydown', function (e) {

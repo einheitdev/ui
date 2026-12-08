@@ -27,7 +27,8 @@ struct FieldOptions {
   std::optional<long long> max;
   /// Words the field takes beside its type ("any").
   std::vector<std::string> words;
-  /// The refusal to give in place of the type's own.
+  /// The refusal to give in place of the type's own; a `{}` in it is
+  /// the refused value (one piece of a list).
   std::string msg;
   /// Whether an empty field is refused.
   bool required = false;

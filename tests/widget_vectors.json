@@ -710,5 +710,69 @@
   "value": "anything at all",
   "ok": true,
   "tidy": "anything at all"
+ },
+ {
+  "type": "ip",
+  "value": "10.9.0.1, router",
+  "ok": false,
+  "opts": {
+   "list": "comma",
+   "msg": "'{}' is not an address"
+  },
+  "why": "'router' is not an address"
+ },
+ {
+  "type": "ip",
+  "value": "10.9.0.1",
+  "ok": true,
+  "opts": {
+   "msg": "'{}' is not an address"
+  }
+ },
+ {
+  "type": "port",
+  "value": "70000",
+  "ok": false,
+  "opts": {
+   "msg": "port {} is not {}"
+  },
+  "why": "port 70000 is not 70000"
+ },
+ {
+  "type": "label",
+  "value": "bench-3",
+  "ok": true
+ },
+ {
+  "type": "label",
+  "value": "my_printer",
+  "ok": true
+ },
+ {
+  "type": "label",
+  "value": "3d-printer",
+  "ok": true
+ },
+ {
+  "type": "label",
+  "value": "Bench-3",
+  "ok": true,
+  "tidy": "Bench-3"
+ },
+ {
+  "type": "label",
+  "value": "_printer",
+  "ok": false
+ },
+ {
+  "type": "label",
+  "value": "nas.lab",
+  "ok": false,
+  "why": "nas.lab is not a name: letters, digits, - and _, starting with a letter or a digit"
+ },
+ {
+  "type": "label",
+  "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "ok": false
  }
 ]

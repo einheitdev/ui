@@ -2000,8 +2000,10 @@ body[data-dragging="true"], body[data-dragging="true"] * {
   text-overflow: ellipsis;
 }
 /* What a value has to be, beside the field's name: a unit, a range,
- * "optional". */
-.c-fld-q { margin-left: 6px; color: var(--c-dim); }
+ * "optional". Quieter than the name, and still 4.5:1 on a panel in
+ * every theme (--c-head), which --c-dim is not: a hint is a
+ * constraint, and has to be read. */
+.c-fld-q { margin-left: 6px; color: var(--c-head); }
 .c-fld-q::before { content: "\00B7"; margin-right: 6px; }
 /* A line under a field that says what the field is: for a form whose
  * fields are named by the product's own words (a kind of flow). */

@@ -53,6 +53,7 @@ const std::vector<Entry> &Entries() {
       {"hostname", "Hostname", "nas.lab.example", "nas_1"},
       {"ifname", "Interface name", "lan0v120", "0lan"},
       {"ident", "Name", "blocked", "wan-ssh"},
+      {"label", "Device name", "bench-3", "bench.3"},
       {"int", "VLAN ID", "120", "4095", "1 to 4094", "", "1", "4094"},
       {"int", "Timeout", "86400", "0", "seconds", "", "1", "2592000"},
       {"duration", "Lease time", "12h", "12x"},

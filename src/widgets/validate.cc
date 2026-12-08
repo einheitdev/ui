@@ -257,11 +257,12 @@ struct Type {
   bool keep_case = false;
 };
 
-constexpr std::array<Type, 21> kTypes = {{
+constexpr std::array<Type, 22> kTypes = {{
     {"ipv4"}, {"ipv6"}, {"ip"}, {"cidr4"}, {"cidr"}, {"ip-or-cidr"},
     {"ip4-or-cidr4"}, {"ip4-range"}, {"mac"}, {"port"}, {"port-range"},
     {"host"}, {"hostname"}, {"ifname", false, true},
-    {"ident", false, true}, {"int"}, {"duration"},
+    {"ident", false, true}, {"label", false, true}, {"int"},
+    {"duration"},
     {"path", false, true}, {"pem", true, true}, {"comment", true, true},
     {"secret", true, true},
 }};
@@ -397,6 +398,18 @@ auto CheckOne(const Type &t, const std::string &v, const FieldOptions &opts)
                : v + " is not a name: letters, digits and _, starting "
                      "with a letter";
   }
+  if (n == "label") {
+    const bool first =
+        !v.empty() && (IsAlpha(v.front()) || IsDigit(v.front()));
+    return first && v.size() <= 63 &&
+                   std::all_of(v.begin(), v.end(), [](char c) {
+                     return IsAlpha(c) || IsDigit(c) || c == '-' ||
+                            c == '_';
+                   })
+               ? ""
+               : v + " is not a name: letters, digits, - and _, starting "
+                     "with a letter or a digit";
+  }
   if (n == "int") {
     const auto lo = opts.min.value_or(0);
     const auto hi = opts.max.value_or(4294967295LL);
@@ -472,7 +485,15 @@ auto Validate(std::string_view type, std::string_view value,
       continue;
     }
     const auto why = CheckOne(*t, item, opts);
-    if (!why.empty()) return opts.msg.empty() ? why : opts.msg;
+    if (why.empty()) continue;
+    if (opts.msg.empty()) return why;
+    // The product's own sentence; a {} in it is the refused value.
+    std::string said = opts.msg;
+    for (auto at = said.find("{}"); at != std::string::npos;
+         at = said.find("{}", at + item.size())) {
+      said.replace(at, 2, item);
+    }
+    return said;
   }
   return "";
 }
