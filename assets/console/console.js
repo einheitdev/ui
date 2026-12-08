@@ -883,6 +883,16 @@
     return two(p.h) + ':' + two(p.mi);
   }
 
+  // A tick of a plot that spans `span` seconds: the time of day within
+  // a day and a half, the day (month-day) beyond, so that a week or a
+  // year reads as dates and not as midnights.
+  function tickOf(t, span) {
+    if (span <= 36 * 3600) return clockOf(t);
+    var p = partsOf(new Date(t * 1000));
+    if (span > 400 * 86400) return p.y + '-' + two(p.mo);
+    return two(p.mo) + '-' + two(p.d);
+  }
+
   function withAlpha(color, a) {
     var m = color.match(/^#([0-9a-f]{6})$/i);
     if (!m) return color;
@@ -1037,8 +1047,12 @@
           Object.assign({}, axis, {
             size: 22,
             grid: { show: false },
-            // The time of day only: the range control says which day.
-            values: function (u, ticks) { return ticks.map(clockOf); },
+            // The time of day within a day; dates for longer ranges.
+            values: function (u, ticks) {
+              var t = self.data && self.data.t ? self.data.t : [];
+              var span = t.length > 1 ? t[t.length - 1] - t[0] : 0;
+              return ticks.map(function (x) { return tickOf(x, span); });
+            },
           }),
           Object.assign({
             size: 42,
