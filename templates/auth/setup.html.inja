@@ -23,6 +23,22 @@
       <h1 class="card-title">The web UI account file cannot be read</h1>
       <p>{{ detail }}</p>
       <p>Nothing is served until it can. Recreate the account with:</p>
+{% else if exists("form") %}
+      <h1 class="card-title">Create the first account</h1>
+      <p>This dashboard has no default login. The first account is made
+         here, by whoever has this box's setup code.</p>
+{% if error != "" %}
+      <p role="alert"><strong>{{ error }}</strong></p>
+{% endif %}
+      <form method="post" action="/setup" autocomplete="off">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <p><label>Setup code <input name="code" required autocapitalize="characters" spellcheck="false"></label></p>
+        <p><label>Name <input name="user" value="{{ user }}" required autocomplete="username"></label></p>
+        <p><label>Password <input name="password" type="password" required minlength="{{ min_password }}" autocomplete="new-password"></label></p>
+        <p><label>Password, again <input name="password2" type="password" required minlength="{{ min_password }}" autocomplete="new-password"></label></p>
+        <p><button type="submit">Create the account</button></p>
+      </form>
+      <p>Or make it on the box, as root:</p>
 {% else %}
       <h1 class="card-title">No web UI account exists yet</h1>
       <p>This dashboard has no default login, so it shows nothing until

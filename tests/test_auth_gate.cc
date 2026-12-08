@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <format>
+#include <functional>
 #include <future>
 #include <memory>
 #include <string>
@@ -46,7 +47,10 @@ constexpr const char *kPassword = "the right password";
 // /events socket and the login routes, on a loopback port.
 class GatedServer {
  public:
-  explicit GatedServer(const fs::path &users, int max_failures = 3)
+  explicit GatedServer(
+      const fs::path &users, int max_failures = 3,
+      std::function<SetupResult(const SetupAsk &)> setup = {},
+      bool hsts = false)
       : port_(TestPort()),
         engine_(render::TemplateEngineConfig{
             .search_paths = {EINHEIT_UI_FRAMEWORK_TEMPLATES_DIR}}),
@@ -70,6 +74,8 @@ class GatedServer {
       if (user == "mallory") return "//evil.example";
       return "";
     };
+    gcfg.setup = std::move(setup);
+    gcfg.hsts = hsts;
     InstallAuth(app_, *auth_, &engine_, gcfg);
 
     CROW_ROUTE(app_, "/")([] { return crow::response(200, "root data"); });
@@ -686,6 +692,207 @@ TEST(GateUnarmed, PassesEverythingThrough) {
   EXPECT_EQ(GateOf(app), nullptr);
   app.stop();
   fut.wait();
+}
+
+// ---- the first account, from the setup page ---------------------------
+
+// A product's setup: one code, one use, the account written as the
+// product would have its daemon write it.
+struct FakeSetup {
+  fs::path users;
+  std::string code = "RIGHT-CODE";
+  int asked = 0;
+  auto Get() -> std::function<SetupResult(const SetupAsk &)> {
+    return [this](const SetupAsk &ask) {
+      ++asked;
+      SetupResult r;
+      if (ask.code != code) {
+        r.wrong_code = true;
+        r.error = "That is not this box's setup code.";
+        return r;
+      }
+      std::vector<UserRecord> list;
+      UpsertUser(list, {.name = ask.user,
+                        .role = Role::Admin,
+                        .hash = *HashPassword(ask.password, MinimumCost())});
+      r.ok = WriteUsersFile(users.string(), list).has_value();
+      code.clear();
+      return r;
+    };
+  }
+};
+
+struct SetupFormState {
+  std::string token;
+  std::string cookie;
+  int status = 0;
+  std::string body;
+};
+
+auto LoadSetupForm(httplib::Client &c, const char *path = "/")
+    -> SetupFormState {
+  SetupFormState f;
+  auto page = c.Get(path);
+  if (!page) return f;
+  f.status = page->status;
+  f.body = page->body;
+  const auto set = page->get_header_value("Set-Cookie");
+  f.cookie = set.substr(0, set.find(';'));
+  const std::string field = "name=\"csrf\" value=\"";
+  const auto at = page->body.find(field);
+  if (at == std::string::npos) return f;
+  const auto from = at + field.size();
+  f.token = page->body.substr(from, page->body.find('"', from) - from);
+  return f;
+}
+
+auto PostSetup(httplib::Client &c, const SetupFormState &form,
+               httplib::Params params) -> httplib::Result {
+  params.emplace("csrf", form.token);
+  return c.Post("/setup", httplib::Headers{{"Cookie", form.cookie}}, params);
+}
+
+TEST_F(Gate, WithoutASetupFunctionThePageHasNoFormAndTakesNoPost) {
+  GatedServer s(Users());
+  auto c = s.Client();
+  const auto form = LoadSetupForm(c);
+  EXPECT_EQ(form.status, 503);
+  EXPECT_EQ(form.body.find("name=\"code\""), std::string::npos);
+  auto r = c.Post("/setup", httplib::Params{{"code", "x"}, {"user", "ada"}});
+  ASSERT_TRUE(r);
+  EXPECT_EQ(r->status, 503);
+  EXPECT_FALSE(fs::exists(Users()));
+}
+
+TEST_F(Gate, TheSetupCodeMakesTheFirstAccountAndThePageIsGone) {
+  FakeSetup setup{.users = Users()};
+  GatedServer s(Users(), 3, setup.Get());
+  auto c = s.Client();
+  // Whatever is asked for, a box with no account answers with the
+  // form, and with nothing of the product behind it.
+  for (const char *path : {"/", "/data", "/login", "/setup"}) {
+    const auto form = LoadSetupForm(c, path);
+    EXPECT_EQ(form.status, 503) << path;
+    EXPECT_NE(form.body.find("name=\"code\""), std::string::npos) << path;
+    EXPECT_EQ(form.body.find("secret table"), std::string::npos) << path;
+  }
+  const auto form = LoadSetupForm(c);
+  ASSERT_FALSE(form.token.empty());
+  EXPECT_NE(form.cookie.find("_setup="), std::string::npos);
+  auto made = PostSetup(c, form,
+                        {{"code", "RIGHT-CODE"},
+                         {"user", "ada"},
+                         {"password", "a long password"},
+                         {"password2", "a long password"}});
+  ASSERT_TRUE(made);
+  EXPECT_EQ(made->status, 303);
+  EXPECT_EQ(made->get_header_value("Location"), "/login");
+  // The account works, as an admin.
+  const auto cookie = LogIn(c, "ada", "a long password");
+  ASSERT_FALSE(cookie.empty());
+  auto who = c.Get("/whoami", {{"Cookie", cookie}});
+  ASSERT_TRUE(who);
+  EXPECT_EQ(who->body, "ada:admin");
+  // And the setup page is gone for good: the post is an ordinary
+  // unauthenticated request now.
+  auto again = PostSetup(c, form,
+                         {{"code", "RIGHT-CODE"},
+                          {"user", "eve"},
+                          {"password", "another password"},
+                          {"password2", "another password"}});
+  ASSERT_TRUE(again);
+  EXPECT_NE(again->status, 303);
+  EXPECT_EQ(setup.asked, 1);
+  EXPECT_EQ(LoadUsersFile(Users().string())->size(), 1U);
+}
+
+TEST_F(Gate, TheSetupFormRefusesBeforeTheProductIsAsked) {
+  FakeSetup setup{.users = Users()};
+  GatedServer s(Users(), 3, setup.Get());
+  auto c = s.Client();
+  const auto form = LoadSetupForm(c);
+  auto post = [&](httplib::Params p) {
+    auto r = PostSetup(c, form, std::move(p));
+    return r ? r->status : 0;
+  };
+  // No token, a foreign token.
+  auto bare = c.Post("/setup",
+                     httplib::Params{{"code", "RIGHT-CODE"},
+                                     {"user", "ada"},
+                                     {"password", "a long password"},
+                                     {"password2", "a long password"}});
+  ASSERT_TRUE(bare);
+  EXPECT_EQ(bare->status, 403);
+  // A name that is none, a short password, two that differ.
+  EXPECT_EQ(post({{"code", "RIGHT-CODE"}, {"user", "../x"},
+                  {"password", "a long password"},
+                  {"password2", "a long password"}}),
+            400);
+  EXPECT_EQ(post({{"code", "RIGHT-CODE"}, {"user", "ada"},
+                  {"password", "short"}, {"password2", "short"}}),
+            400);
+  EXPECT_EQ(post({{"code", "RIGHT-CODE"}, {"user", "ada"},
+                  {"password", "a long password"},
+                  {"password2", "a wrong password"}}),
+            400);
+  EXPECT_EQ(setup.asked, 0);
+  EXPECT_FALSE(fs::exists(Users()));
+  // From another site.
+  auto cross = c.Post("/setup",
+                      httplib::Headers{{"Cookie", form.cookie},
+                                       {"Origin", "https://evil.example"}},
+                      httplib::Params{{"csrf", form.token},
+                                      {"code", "RIGHT-CODE"},
+                                      {"user", "ada"},
+                                      {"password", "a long password"},
+                                      {"password2", "a long password"}});
+  ASSERT_TRUE(cross);
+  EXPECT_EQ(cross->status, 403);
+  EXPECT_EQ(setup.asked, 0);
+}
+
+TEST_F(Gate, WrongSetupCodesLockTheAddressOutEvenForTheRightOne) {
+  FakeSetup setup{.users = Users()};
+  GatedServer s(Users(), 3, setup.Get());
+  auto c = s.Client();
+  const auto form = LoadSetupForm(c);
+  httplib::Params wrong = {{"code", "GUESS"}, {"user", "ada"},
+                           {"password", "a long password"},
+                           {"password2", "a long password"}};
+  for (int i = 0; i < 3; ++i) {
+    auto r = PostSetup(c, form, wrong);
+    ASSERT_TRUE(r);
+    EXPECT_EQ(r->status, 403);
+    // The page never says how close a guess was, or repeats it.
+    EXPECT_EQ(r->body.find("GUESS"), std::string::npos);
+    EXPECT_EQ(r->body.find("RIGHT"), std::string::npos);
+  }
+  auto right = PostSetup(c, form,
+                         {{"code", "RIGHT-CODE"}, {"user", "ada"},
+                          {"password", "a long password"},
+                          {"password2", "a long password"}});
+  ASSERT_TRUE(right);
+  EXPECT_EQ(right->status, 429);
+  EXPECT_FALSE(right->get_header_value("Retry-After").empty());
+  EXPECT_EQ(setup.asked, 3);
+  EXPECT_FALSE(fs::exists(Users()));
+}
+
+TEST_F(Gate, HstsIsSentOnlyWhenTheProductSaysSo) {
+  AddUser("alice", Role::Admin);
+  {
+    GatedServer s(Users());
+    auto c = s.Client();
+    auto r = c.Get("/login");
+    ASSERT_TRUE(r);
+    EXPECT_TRUE(r->get_header_value("Strict-Transport-Security").empty());
+  }
+  GatedServer s(Users(), 3, {}, true);
+  auto c = s.Client();
+  auto r = c.Get("/login");
+  ASSERT_TRUE(r);
+  EXPECT_EQ(r->get_header_value("Strict-Transport-Security"),
+            "max-age=15552000");
 }
 
 }  // namespace

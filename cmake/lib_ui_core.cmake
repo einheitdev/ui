@@ -9,6 +9,7 @@ add_library(ui_core_obj OBJECT
   src/signals.cc
   src/stream.cc
   src/server.cc
+  src/redirect.cc
   src/sparkline.cc
   src/static_files.cc
 )
