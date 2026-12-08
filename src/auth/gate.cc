@@ -635,6 +635,27 @@ auto UpgradeAllowed(const std::shared_ptr<GateState> &state,
   return PrincipalFor(*state, req).has_value();
 }
 
+auto UpgradeCallerOf(const std::shared_ptr<GateState> &state,
+                     const crow::request &req)
+    -> std::optional<UpgradeCaller> {
+  if (!state || !UpgradeAllowed(state, req)) return std::nullopt;
+  const auto token = CookieValue(req.get_header_value("Cookie"),
+                                 EffectiveCookieName(state->cfg));
+  if (token.empty()) return std::nullopt;
+  auto who = state->auth->Authenticate(token);
+  if (!who) return std::nullopt;
+  return UpgradeCaller{*who, token, CsrfTokenFor(*state, token)};
+}
+
+auto SessionPrincipal(const std::shared_ptr<GateState> &state,
+                      std::string_view session) -> std::optional<Principal> {
+  if (!state || session.empty() ||
+      state->auth->State() != DirectoryState::Ready) {
+    return std::nullopt;
+  }
+  return state->auth->Authenticate(session);
+}
+
 auto GateOf(App &app) -> std::shared_ptr<GateState> {
   return app.get_middleware<AuthGate>().state;
 }

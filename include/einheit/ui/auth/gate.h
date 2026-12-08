@@ -264,6 +264,40 @@ auto ClearedCookie(const GateConfig &cfg) -> std::string;
 auto UpgradeAllowed(const std::shared_ptr<GateState> &state,
                     const crow::request &req) -> bool;
 
+/// Who opened a WebSocket, for a route that acts for its caller.
+struct UpgradeCaller {
+  /// The account and its role, as the account file says now.
+  Principal principal;
+  /// The session cookie's value: what `SessionPrincipal` asks about
+  /// later, while the socket is open. Never sent to the browser.
+  std::string session;
+  /// The session's CSRF token. A socket that starts something compares
+  /// what the page sent over it with this (`TokensEqual`), so a page of
+  /// another site that somehow opened the socket still cannot act.
+  std::string csrf;
+};
+
+/// The caller of a WebSocket upgrade, for `onaccept`: everything
+/// `UpgradeAllowed` checks (an armed gate with accounts, a same-origin
+/// request, a live session), and who it is. nullopt when it may not
+/// proceed, and always when the gate is not armed: a route that acts
+/// for somebody has nobody to act for.
+/// @param state The gate's state.
+/// @param req The upgrade request.
+/// @returns The caller, or nullopt.
+auto UpgradeCallerOf(const std::shared_ptr<GateState> &state,
+                     const crow::request &req)
+    -> std::optional<UpgradeCaller>;
+
+/// Whom a session opens now: nullopt once it ended, was logged out or
+/// its account was removed. A long-lived socket asks this before it
+/// acts, as every request does through the gate.
+/// @param state The gate's state.
+/// @param session The session cookie's value.
+/// @returns The principal, or nullopt.
+auto SessionPrincipal(const std::shared_ptr<GateState> &state,
+                      std::string_view session) -> std::optional<Principal>;
+
 }  // namespace einheit::ui::auth
 
 #endif  // INCLUDE_EINHEIT_UI_AUTH_GATE_H_
