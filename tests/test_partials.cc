@@ -212,6 +212,8 @@ TEST(ConsoleAssets, TheScriptKeepsTheContractThePagesUse) {
   for (const char *want :
        {"meta[name=\"einheit-prefs\"]", "prefs: prefs, setPref: setPref",
         "formatTime: formatTime", "time[data-ts]", "console:choice",
+        // A theme from before preferences were kept is carried over.
+        "prefs.fresh && old === 'light'",
         "console:theme", "prefers-color-scheme: light"}) {
     EXPECT_NE(js.find(want), std::string::npos) << want;
   }

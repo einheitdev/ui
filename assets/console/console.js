@@ -44,7 +44,9 @@
 // What the signed-in user chose is in <meta name="einheit-prefs">, put
 // there by the product (see the layout's header), and is
 // `Console.prefs`. `Console.setPref(key, value)` applies a change to
-// this page at once; saving it is the product's own request.
+// this page at once; saving it is the product's own request. With
+// `prefs.fresh` (nothing is kept for this user yet) a light theme this
+// browser remembers from before is carried over to the account once.
 (function () {
   'use strict';
 
@@ -140,6 +142,23 @@
       return;
     }
     prefs[key] = value;
+  }
+
+  // A theme chosen in this browser before the product kept
+  // preferences: carried over to the account once, when the product
+  // says nothing is kept for this user yet (`prefs.fresh`), and then
+  // forgotten here.
+  function carryOverTheme() {
+    if (!prefs || !prefs.save_url) return;
+    try {
+      var old = localStorage.getItem('einheit:theme');
+      if (old === null) return;
+      localStorage.removeItem('einheit:theme');
+      if (prefs.fresh && old === 'light' && prefs.theme !== 'light') {
+        setTheme('light');
+        postJson(prefs.save_url, { theme: 'light' });
+      }
+    } catch (e) { /* no storage: nothing to carry */ }
   }
 
   // The theme button of the account menu: the other theme, kept by the
@@ -1556,6 +1575,7 @@
         if (prefs && prefs.theme === 'system') setTheme('system');
       });
     }
+    carryOverTheme();
     initTimes();
     initCmd();
     initFilter();

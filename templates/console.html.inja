@@ -27,8 +27,9 @@
                     <html> by the server, so the page is drawn the
                     right way the first time; `json` is the whole set
                     for scripts (console.js reads it as Console.prefs:
-                    theme, density, time {style, zone}, save_url and
-                    whatever else the product put in). Without it the
+                    theme, density, time {style, zone}, save_url,
+                    fresh (true while nothing is kept for this user)
+                    and whatever else the product put in). Without it the
                     theme is the browser's own, as before.
      meta.console.settings
                     optional: {href, label} of the product's settings
