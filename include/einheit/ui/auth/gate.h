@@ -65,6 +65,29 @@ class TemplateEngine;
 
 namespace einheit::ui::auth {
 
+/// What the setup page's form asks for.
+struct SetupAsk {
+  /// The one-time code, as typed.
+  std::string code;
+  /// The first account's name.
+  std::string user;
+  /// Its password. The callee wipes nothing: the gate does, after.
+  std::string password;
+  /// The address the request came from.
+  std::string remote;
+};
+
+/// What became of it.
+struct SetupResult {
+  /// The account exists now.
+  bool ok = false;
+  /// Why not, for the page. Never says whether a code was close.
+  std::string error;
+  /// The code was wrong (counted against the address), as opposed to
+  /// a name or a password the product will not take.
+  bool wrong_code = false;
+};
+
 /// How the gate presents itself.
 struct GateConfig {
   /// Session cookie name. With `secure_cookie` the `__Host-` prefix
@@ -95,6 +118,25 @@ struct GateConfig {
   /// `SafeNext`, so it can only ever be a path of this site; empty is
   /// `/`. A login sent to a page keeps that page. May be empty.
   std::function<std::string(const std::string &user)> landing;
+  /// The first account, made from the setup page. Unset (the
+  /// default), the page has no form: it names `setup_command` and the
+  /// account is made on the box.
+  ///
+  /// Set, the page asks for a setup code, a name and a password, and
+  /// a form posted to `/setup` while no account exists is handed to
+  /// this function. The page must not be an open door, and what keeps
+  /// it shut is the product's: it decides what the code is, where it
+  /// is shown, and that it works once. The gate does its own part
+  /// before it calls: the form's token, the password's length and
+  /// that it was typed the same twice, and a limit on wrong tries per
+  /// address (the login's own limiter, so five wrong codes lock an
+  /// address out as five wrong passwords do).
+  std::function<SetupResult(const SetupAsk &)> setup;
+  /// Send `Strict-Transport-Security` (180 days) with every reply.
+  /// For a product to turn on only when its certificate is one a
+  /// browser accepts: with a self-signed one the header would turn
+  /// the warning a user may click through into one they may not.
+  bool hsts = false;
 };
 
 /// The gate's armed state. Shared by the middleware and the routes.

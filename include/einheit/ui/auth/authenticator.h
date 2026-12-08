@@ -99,6 +99,21 @@ class Authenticator {
   /// @param clock Time source for sessions, limiter and reloads.
   explicit Authenticator(AuthenticatorConfig cfg, Clock clock = SteadyNow);
 
+  /// How long an address that sent too many wrong setup codes must
+  /// still wait, or nothing. Counted apart from wrong passwords, by a
+  /// limiter of the same settings.
+  /// @param source The caller's address.
+  auto SetupRetryAfter(std::string_view source)
+      -> std::optional<std::chrono::seconds>;
+
+  /// Count one wrong setup code against an address.
+  /// @param source The caller's address.
+  auto RecordSetupFailure(std::string_view source) -> void;
+
+  /// Read the account file again at the next request, without waiting
+  /// out the reload interval: an account was just made.
+  auto ReloadNow() -> void;
+
   /// Current state of the account file, reloading it first if it is
   /// due a check and has changed.
   auto State() -> DirectoryState;
@@ -142,6 +157,7 @@ class Authenticator {
   Clock clock_;
   SessionStore sessions_;
   LoginRateLimiter limiter_;
+  LoginRateLimiter setup_limiter_;
 
   std::mutex dir_mu_;
   bool loaded_once_ = false;

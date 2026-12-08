@@ -236,3 +236,16 @@ if(Python3_FOUND)
     COMMAND ${Python3_EXECUTABLE}
             ${PROJECT_SOURCE_DIR}/tools/test_build_cm6.py)
 endif()
+
+add_executable(test_redirect test_redirect.cc)
+target_include_directories(test_redirect PRIVATE ${PROJECT_SOURCE_DIR})
+target_link_libraries(test_redirect
+  PRIVATE
+    einheit_ui
+    GTest::gtest
+    GTest::gtest_main
+)
+gtest_discover_tests(test_redirect
+  DISCOVERY_TIMEOUT 10
+  PROPERTIES TIMEOUT 60
+)

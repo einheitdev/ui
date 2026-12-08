@@ -311,6 +311,122 @@ auto HandleLoginPost(GateState &st, const crow::request &req)
   }
 }
 
+// The setup form's own double-submit cookie. Not the login form's:
+// that one is sent to /login only, and this form is served wherever
+// a box with no account is asked for anything.
+auto SetupCsrfCookieName(const GateConfig &cfg) -> std::string {
+  return cfg.cookie_name + "_setup";
+}
+
+auto SetupCsrfCookie(const GateConfig &cfg, std::string_view token)
+    -> std::string {
+  return std::format("{}={}; Path=/; HttpOnly; SameSite=Strict{}",
+                     SetupCsrfCookieName(cfg), token,
+                     cfg.secure_cookie ? "; Secure" : "");
+}
+
+// The setup page with its form: a box with no account, and a product
+// that makes the first one for whoever names its setup code. Carries
+// the login form's own double-submit token.
+auto SetupForm(GateState &st, const crow::request &req, int status,
+               std::string_view error, std::string_view user)
+    -> crow::response {
+  auto token = CookieValue(req.get_header_value("Cookie"),
+                           SetupCsrfCookieName(st.cfg));
+  const bool fresh = !IsHexToken(token);
+  if (fresh) token = RandomHex(32);
+  auto r = AuthPage(st, "auth/setup",
+                    {{"unreadable", false},
+                     {"detail", ""},
+                     {"form", true},
+                     {"error", std::string(error)},
+                     {"user", std::string(user)},
+                     {"csrf", token},
+                     {"min_password", kMinPasswordLength},
+                     {"command", st.cfg.setup_command}},
+                    status,
+                    "No web UI account exists yet. Create the first one "
+                    "at /setup with this box's setup code.\n");
+  if (fresh) r.add_header("Set-Cookie", SetupCsrfCookie(st.cfg, token));
+  return r;
+}
+
+auto HandleSetupPost(GateState &st, const crow::request &req)
+    -> crow::response {
+  auto parsed =
+      ParseFormBody(req.get_header_value("Content-Type"), req.body);
+  if (!parsed) {
+    crow::response r{400, "the setup form could not be read\n"};
+    r.set_header("Content-Type", "text/plain; charset=utf-8");
+    return r;
+  }
+  auto &form = *parsed;
+  SetupAsk ask;
+  ask.code = form["code"];
+  ask.user = form["user"];
+  ask.password = form["password"];
+  auto again = form["password2"];
+  const auto csrf = form[kCsrfField];
+  ask.remote = req.remote_ip_address;
+  for (auto &[k, v] : form) Wipe(v);
+  auto done = [&](crow::response r) {
+    Wipe(ask.password);
+    Wipe(again);
+    Wipe(ask.code);
+    return r;
+  };
+  if (!TokensEqual(csrf, CookieValue(req.get_header_value("Cookie"),
+                                     SetupCsrfCookieName(st.cfg)))) {
+    return done(SetupForm(st, req, 403,
+                          "This form has expired. Try again.", ask.user));
+  }
+  // Wrong codes are counted per address, by the limiter that counts
+  // wrong passwords.
+  if (const auto wait = st.auth->SetupRetryAfter(ask.remote)) {
+    const auto minutes = (wait->count() + 59) / 60;
+    auto r = SetupForm(
+        st, req, 429,
+        std::format("Too many wrong setup codes from this address. Try "
+                    "again in {} minute{}.",
+                    minutes, minutes == 1 ? "" : "s"),
+        ask.user);
+    r.set_header("Retry-After", std::to_string(wait->count()));
+    return done(std::move(r));
+  }
+  if (!ValidUserName(ask.user)) {
+    return done(SetupForm(st, req, 400,
+                          "A name is letters, digits, dots, dashes and "
+                          "underscores, and starts with a letter.",
+                          ""));
+  }
+  if (ask.password.size() < kMinPasswordLength ||
+      ask.password.size() > kMaxPasswordLength) {
+    return done(SetupForm(
+        st, req, 400,
+        std::format("A password is {} characters or more.",
+                    kMinPasswordLength),
+        ask.user));
+  }
+  if (ask.password != again) {
+    return done(SetupForm(st, req, 400,
+                          "The two passwords are not the same.", ask.user));
+  }
+  const auto res = st.cfg.setup(ask);
+  if (!res.ok) {
+    if (res.wrong_code) st.auth->RecordSetupFailure(ask.remote);
+    spdlog::warn("ui setup from {} refused: {}", req.remote_ip_address,
+                 res.wrong_code ? "wrong setup code" : res.error);
+    return done(SetupForm(st, req, res.wrong_code ? 403 : 400,
+                          res.error.empty() ? "The account was not made."
+                                            : res.error,
+                          ask.user));
+  }
+  spdlog::info("ui setup: first account '{}' made from {}", ask.user,
+               req.remote_ip_address);
+  st.auth->ReloadNow();
+  return done(Redirect("/login"));
+}
+
 }  // namespace
 
 void AuthGate::before_handle(crow::request &req, crow::response &res,
@@ -325,6 +441,23 @@ void AuthGate::before_handle(crow::request &req, crow::response &res,
   if (st.auth->State() != DirectoryState::Ready) {
     if (req.upgrade) return DenyUpgrade(req, "no accounts");
     if (IsPublic(st, path) && IsSafeMethod(req.method)) return;
+    // A product that makes the first account from here, on a box that
+    // has none (not one whose account file cannot be read): the form,
+    // and its post. Everything else is still the page and nothing
+    // more.
+    if (st.cfg.setup && st.auth->State() == DirectoryState::NoUsers &&
+        !WantsJson(req)) {
+      if (req.method == crow::HTTPMethod::Post && path == "/setup") {
+        if (!SameOrigin(req.get_header_value("Origin"),
+                        req.get_header_value("Host"))) {
+          return Refuse(res, crow::response(403, "cross-origin request\n"));
+        }
+        return Refuse(res, HandleSetupPost(st, req));
+      }
+      if (IsSafeMethod(req.method)) {
+        return Refuse(res, SetupForm(st, req, 503, "", ""));
+      }
+    }
     return Refuse(res, SetupPage(st, req));
   }
 
@@ -380,6 +513,9 @@ void AuthGate::after_handle(crow::request & /*req*/, crow::response &res,
                             context &ctx) {
   if (!state) return;
   SetSecurityHeaders(res);
+  if (state->cfg.hsts) {
+    res.set_header("Strict-Transport-Security", "max-age=15552000");
+  }
   // Anything an authenticated caller was shown is theirs alone; no
   // shared or browser cache keeps a copy past the session.
   if (ctx.principal && res.get_header_value("Cache-Control").empty()) {

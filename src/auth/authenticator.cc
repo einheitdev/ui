@@ -35,7 +35,8 @@ Authenticator::Authenticator(AuthenticatorConfig cfg, Clock clock)
     : cfg_(std::move(cfg)),
       clock_(clock),
       sessions_(cfg_.session, clock),
-      limiter_(cfg_.rate, clock) {
+      limiter_(cfg_.rate, clock),
+      setup_limiter_(cfg_.rate, clock) {
   EnsureCryptoInit();
   // Made now rather than on the first unknown name, so that first
   // answer is not the one slow enough to tell an account apart.
@@ -87,6 +88,20 @@ auto Authenticator::MaybeReloadLocked() -> void {
   users_ = std::move(*loaded);
   state_ = users_.empty() ? DirectoryState::NoUsers : DirectoryState::Ready;
   state_detail_.clear();
+}
+
+auto Authenticator::SetupRetryAfter(std::string_view source)
+    -> std::optional<std::chrono::seconds> {
+  return setup_limiter_.RetryAfter(source);
+}
+
+auto Authenticator::RecordSetupFailure(std::string_view source) -> void {
+  setup_limiter_.RecordFailure(source);
+}
+
+auto Authenticator::ReloadNow() -> void {
+  std::lock_guard<std::mutex> lock(dir_mu_);
+  next_check_ = clock_();
 }
 
 auto Authenticator::State() -> DirectoryState {
