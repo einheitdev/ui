@@ -2997,6 +2997,9 @@ th[aria-sort="descending"] .c-th-sort { color: var(--c-text); }
 }
 @media (pointer: coarse), (max-width: 640px) {
   .c-info { width: 32px; height: 32px; }
+  /* "more", "from the CLI": a word or three, as wide as they are. A
+   * finger's 32 px is the least, never the width. */
+  .c-info.c-info-more { width: auto; min-width: 32px; }
 }
 .c-pop {
   position: fixed;
