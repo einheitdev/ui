@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -147,6 +148,54 @@ auto IsPortOrRange(std::string_view s) -> bool {
   if (ends.size() != 2) return false;
   return InRange(ends[0], 1, 65535) && InRange(ends[1], 1, 65535) &&
          ToNumber(ends[0]) <= ToNumber(ends[1]);
+}
+
+// A valid dotted quad as a number.
+auto Ipv4Number(std::string_view s) -> std::uint32_t {
+  std::uint32_t n = 0;
+  for (const auto p : SplitOn(s, '.')) {
+    n = (n << 8) | static_cast<std::uint32_t>(ToNumber(p));
+  }
+  return n;
+}
+
+auto Ipv4Text(std::uint32_t n) -> std::string {
+  return std::to_string(n >> 24) + "." + std::to_string((n >> 16) & 255) +
+         "." + std::to_string((n >> 8) & 255) + "." +
+         std::to_string(n & 255);
+}
+
+// A pool of addresses: <first>-<last>, or a network whose host
+// addresses it is (the network and broadcast addresses are not), so
+// /30 or wider and with its host bits clear. '' or why not.
+auto CheckIp4Range(const std::string &v) -> std::string {
+  const auto slash = v.find('/');
+  if (slash != std::string::npos) {
+    const auto addr = std::string_view(v).substr(0, slash);
+    const auto len = std::string_view(v).substr(slash + 1);
+    const bool len_ok = len == "0" || (IsInt(len) && len.size() <= 2 &&
+                                       len.front() != '0');
+    if (IsIpv4(addr) && len_ok && ToNumber(len) <= 32) {
+      const auto bits = static_cast<int>(ToNumber(len));
+      if (bits > 30) {
+        return v + " is too small to hand addresses out of: a prefix "
+                   "needs to be /30 or wider";
+      }
+      const std::uint32_t mask =
+          bits == 0 ? 0u : 0xffffffffu << (32 - bits);
+      const auto net = Ipv4Number(addr) & mask;
+      if (net != Ipv4Number(addr)) {
+        return v + " has host bits set: the network is " + Ipv4Text(net) +
+               "/" + std::to_string(bits);
+      }
+      return "";
+    }
+  } else {
+    const auto ends = SplitOn(v, '-');
+    if (ends.size() == 2 && IsIpv4(ends[0]) && IsIpv4(ends[1])) return "";
+  }
+  return v + " is not a range of two IPv4 addresses or a prefix, like "
+             "192.0.2.100-192.0.2.200 or 192.0.2.0/24";
 }
 
 auto IsMac(std::string_view s) -> bool {
@@ -355,13 +404,7 @@ auto CheckOne(const Type &t, const std::string &v, const FieldOptions &opts)
                : v + " is not an IPv4 address or prefix, like 192.0.2.7 "
                      "or 192.0.2.0/24";
   }
-  if (n == "ip4-range") {
-    const auto ends = SplitOn(v, '-');
-    return ends.size() == 2 && IsIpv4(ends[0]) && IsIpv4(ends[1])
-               ? ""
-               : v + " is not a range of two IPv4 addresses, like "
-                     "192.0.2.100-192.0.2.200";
-  }
+  if (n == "ip4-range") return CheckIp4Range(v);
   if (n == "mac") {
     return IsMac(v) ? ""
                     : v + " is not a MAC address, like 52:54:00:f1:00:aa";

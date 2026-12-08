@@ -139,6 +139,46 @@
            Number(ends[0]) <= Number(ends[1]);
   }
 
+  function ipv4Number(s) {
+    var parts = s.split('.');
+    return ((Number(parts[0]) << 24) | (Number(parts[1]) << 16) |
+            (Number(parts[2]) << 8) | Number(parts[3])) >>> 0;
+  }
+
+  function ipv4Text(n) {
+    return [n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255].join('.');
+  }
+
+  // A pool of addresses: <first>-<last>, or a network whose host
+  // addresses it is (the network and broadcast addresses are not), so
+  // /30 or wider and with its host bits clear.
+  function ip4Range(v) {
+    var slash = v.indexOf('/');
+    if (slash >= 0) {
+      var addr = v.slice(0, slash);
+      var len = v.slice(slash + 1);
+      if (ipv4(addr) && /^(0|[1-9][0-9]?)$/.test(len) && Number(len) <= 32) {
+        var bits = Number(len);
+        if (bits > 30) {
+          return v + ' is too small to hand addresses out of: a prefix ' +
+                 'needs to be /30 or wider';
+        }
+        var mask = bits === 0 ? 0 : (0xffffffff << (32 - bits)) >>> 0;
+        var net = (ipv4Number(addr) & mask) >>> 0;
+        if (net !== ipv4Number(addr)) {
+          return v + ' has host bits set: the network is ' + ipv4Text(net) +
+                 '/' + bits;
+        }
+        return '';
+      }
+    } else {
+      var ends = v.split('-');
+      if (ends.length === 2 && ipv4(ends[0]) && ipv4(ends[1])) return '';
+    }
+    return v + ' is not a range of two IPv4 addresses or a prefix, like ' +
+           '192.0.2.100-192.0.2.200 or 192.0.2.0/24';
+  }
+
   var TYPES = {
     ipv4: {
       mode: 'decimal', example: '192.0.2.1',
@@ -192,13 +232,8 @@
       },
     },
     'ip4-range': {
-      mode: 'text', example: '192.0.2.100-192.0.2.200',
-      check: function (v) {
-        var ends = v.split('-');
-        return ends.length === 2 && ipv4(ends[0]) && ipv4(ends[1]) ? ''
-            : v + ' is not a range of two IPv4 addresses, like ' +
-              '192.0.2.100-192.0.2.200';
-      },
+      mode: 'text', example: '192.0.2.100-192.0.2.200 or 192.0.2.0/24',
+      check: ip4Range,
     },
     mac: {
       mode: 'text', example: '52:54:00:f1:00:aa',

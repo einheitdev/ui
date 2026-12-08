@@ -275,6 +275,90 @@
   }
  },
  {
+  "type": "ip4-range",
+  "value": "10.9.0.100",
+  "ok": false,
+  "why": "10.9.0.100 is not a range of two IPv4 addresses or a prefix, like 192.0.2.100-192.0.2.200 or 192.0.2.0/24"
+ },
+ {
+  "type": "ip4-range",
+  "value": "192.168.0.0/23",
+  "ok": true
+ },
+ {
+  "type": "ip4-range",
+  "value": "192.168.0.0/24",
+  "ok": true
+ },
+ {
+  "type": "ip4-range",
+  "value": "10.0.0.0/8",
+  "ok": true
+ },
+ {
+  "type": "ip4-range",
+  "value": "192.168.0.4/30",
+  "ok": true
+ },
+ {
+  "type": "ip4-range",
+  "value": "192.168.0.4/31",
+  "ok": false,
+  "why": "192.168.0.4/31 is too small to hand addresses out of: a prefix needs to be /30 or wider"
+ },
+ {
+  "type": "ip4-range",
+  "value": "192.168.0.7/32",
+  "ok": false,
+  "why": "192.168.0.7/32 is too small to hand addresses out of: a prefix needs to be /30 or wider"
+ },
+ {
+  "type": "ip4-range",
+  "value": "192.168.0.5/23",
+  "ok": false,
+  "why": "192.168.0.5/23 has host bits set: the network is 192.168.0.0/23"
+ },
+ {
+  "type": "ip4-range",
+  "value": "192.168.1.0/23",
+  "ok": false,
+  "why": "192.168.1.0/23 has host bits set: the network is 192.168.0.0/23"
+ },
+ {
+  "type": "ip4-range",
+  "value": "192.168.0.0/33",
+  "ok": false,
+  "why": "192.168.0.0/33 is not a range of two IPv4 addresses or a prefix, like 192.0.2.100-192.0.2.200 or 192.0.2.0/24"
+ },
+ {
+  "type": "ip4-range",
+  "value": "192.168.0.0/024",
+  "ok": false
+ },
+ {
+  "type": "ip4-range",
+  "value": "192.168.0.0/",
+  "ok": false
+ },
+ {
+  "type": "ip4-range",
+  "value": "192.168.0.0/23,192.168.2.100-192.168.2.150",
+  "ok": true,
+  "tidy": "192.168.0.0/23, 192.168.2.100-192.168.2.150",
+  "opts": {
+   "list": "comma"
+  }
+ },
+ {
+  "type": "ip4-range",
+  "value": "192.168.2.100-192.168.2.150, 192.168.0.1/24",
+  "ok": false,
+  "why": "192.168.0.1/24 has host bits set: the network is 192.168.0.0/24",
+  "opts": {
+   "list": "comma"
+  }
+ },
+ {
   "type": "mac",
   "value": "52:54:00:f1:00:aa",
   "ok": true
