@@ -72,6 +72,7 @@ target_include_directories(test_partials PRIVATE ${PROJECT_SOURCE_DIR})
 target_compile_definitions(test_partials
   PRIVATE
     EINHEIT_UI_FRAMEWORK_TEMPLATES_DIR="${PROJECT_SOURCE_DIR}/templates"
+    EINHEIT_UI_FRAMEWORK_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets"
 )
 target_link_libraries(test_partials
   PRIVATE
@@ -224,4 +225,14 @@ if(TARGET einheit_ui_command)
     DISCOVERY_TIMEOUT 10
     PROPERTIES TIMEOUT 30
   )
+endif()
+
+# The CodeMirror bundle's build script: its commands, its digest line,
+# and what `--check` says about a bundle that is not what was built.
+# No network and no npm: the build itself is handed in.
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(Python3_FOUND)
+  add_test(NAME BuildCm6
+    COMMAND ${Python3_EXECUTABLE}
+            ${PROJECT_SOURCE_DIR}/tools/test_build_cm6.py)
 endif()

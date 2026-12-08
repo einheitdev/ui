@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en"{% if existsIn(meta.console, "prefs") %} data-theme="{% if meta.console.prefs.theme == "light" %}light{% else %}dark{% endif %}" data-theme-pref="{{ meta.console.prefs.theme }}" data-density="{{ meta.console.prefs.density }}"{% else %} data-theme="dark"{% endif %}>
 {# The console layout: a dense application shell for a product that
    selects it (`RenderArgs::layout = "console"`, SetDefaultLayout).
    The classic `layout` is untouched and stays the default.
@@ -20,6 +20,19 @@
                     such pages' live fragments need.
      meta.scripts   further scripts this page needs, loaded after
                     console.js (an editor, a page's own behaviour).
+     meta.console.prefs
+                    optional: what the signed-in user chose, kept by
+                    the product. `theme` (dark, light or system) and
+                    `density` (comfortable or compact) are written on
+                    <html> by the server, so the page is drawn the
+                    right way the first time; `json` is the whole set
+                    for scripts (console.js reads it as Console.prefs:
+                    theme, density, time {style, zone}, save_url and
+                    whatever else the product put in). Without it the
+                    theme is the browser's own, as before.
+     meta.console.settings
+                    optional: {href, label} of the product's settings
+                    page, linked from the account menu.
    A page of its own supplies `<div class="c-toolbar">` and
    `<div class="c-content">`. #}
 <head>
@@ -28,12 +41,23 @@
   <meta name="color-scheme" content="dark light">
   <meta name="referrer" content="same-origin">
   <meta name="csrf-token" content="{{ meta.csrf }}">
-  {# Before first paint, so a light-theme user sees no dark flash. #}
+{% if existsIn(meta.console, "prefs") %}
+  <meta name="einheit-prefs" content="{{ meta.console.prefs.json }}">
+{% endif %}
+  {# Before first paint, so nobody sees the other theme flash. With
+     the user's stored choice the server already wrote the theme on
+     <html>; only "follow the system" has to ask the browser. With no
+     stored choice it is the browser's own, as before. #}
   <script>
     try {
-      var t = localStorage.getItem('einheit:theme');
-      if (t === 'light' || t === 'dark') {
-        document.documentElement.dataset.theme = t;
+      var r = document.documentElement, p = r.dataset.themePref;
+      if (p === 'system') {
+        r.dataset.theme =
+            matchMedia('(prefers-color-scheme: light)').matches
+                ? 'light' : 'dark';
+      } else if (!p) {
+        var t = localStorage.getItem('einheit:theme');
+        if (t === 'light' || t === 'dark') r.dataset.theme = t;
       }
     } catch (e) { /* private mode: the default theme */ }
   </script>
@@ -102,6 +126,12 @@
             <svg class="c-ic" aria-hidden="true" data-theme-icon><use href="/assets/console/icons.svg#sun"/></svg>
             <span data-theme-label>Light theme</span>
           </button>
+{% if existsIn(meta.console, "settings") %}
+          <a class="c-menu-item" href="{{ meta.console.settings.href }}" id="c-menu-settings">
+            <svg class="c-ic" aria-hidden="true"><use href="/assets/console/icons.svg#system"/></svg>
+            <span>{{ meta.console.settings.label }}</span>
+          </a>
+{% endif %}
 {% if meta.user != "" %}
           <form method="post" action="/logout">
             <input type="hidden" name="csrf" value="{{ meta.csrf }}">

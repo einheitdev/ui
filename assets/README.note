@@ -57,5 +57,20 @@ Vendored client assets live here. Fetch on first build:
   #   open("icons.svg","w").write("\n".join(parts))
   #   PY
 
+  # CodeMirror 6 (cm6/codemirror.js, on window.CM), with Vim keys
+  # (@replit/codemirror-vim) for an editor that turns them on. It is
+  # the one asset that is built: CodeMirror ships as ES modules a
+  # browser cannot load without a bundler. The versions are exact in
+  # tools/cm6/package.json and locked, with integrity hashes, in
+  # tools/cm6/package-lock.json; tools/cm6/BUNDLE.sha256 records the
+  # bytes they build.
+  #
+  #   tools/build_cm6.py            build and write the bundle
+  #   tools/build_cm6.py --check    build and compare with what is committed
+  #
+  # All MIT: the @codemirror packages and their @lezer and style-mod
+  # dependencies (Marijn Haverbeke and others), @replit/codemirror-vim
+  # (Replit and the CodeMirror 5 Vim authors).
+
 Pin the versions in this file. CMake's install rule picks up
 *.js / *.css / *.svg / *.woff2 in this directory.

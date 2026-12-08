@@ -129,6 +129,12 @@ cpp-httplib (for adapter HTTP clients), GoogleTest.
   `assets/console/console.js` (header comment lists the `data-*`
   hooks), its icons `assets/console/icons.svg`. It shares nothing with
   `base.css`: change one layout without checking the other.
+- The console layout draws what the signed-in user chose when the
+  product keeps it: `meta.console.prefs` (`templates/console.html.inja:23`)
+  puts theme and density on `<html>` on the server, so nothing
+  repaints; `console.js` reads the rest as `Console.prefs`
+  (`assets/console/console.js:44`). `data-palette` draws a part of the
+  page in a palette of its own (`assets/console/console.css:61`).
 - Both carry the session's CSRF token (`meta.csrf`): every non-GET
   request with a session needs it (`include/einheit/ui/auth/gate.h`).
 
@@ -167,6 +173,10 @@ cpp-httplib (for adapter HTTP clients), GoogleTest.
 
 - **Never bring in npm.** No build step. Vendor JS with curl into
   `assets/`; the install rule picks it up.
+  The one exception is the CodeMirror bundle, `assets/cm6/codemirror.js`,
+  which `tools/build_cm6.py` builds from the versions locked in
+  `tools/cm6/` and which is committed like every other asset; nothing
+  of npm is needed to build or run the framework.
 - **No `// removed` comments, no unused `_foo` renames.** If code
   is gone, delete it.
 - **Don't add a 2nd template engine.** If inja doesn't fit a

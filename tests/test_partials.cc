@@ -4,7 +4,10 @@
 /// breakage in partial templates without standing up an adapter.
 // Copyright (c) 2026 Einheit Networks
 
+#include <fstream>
+#include <sstream>
 #include <string>
+#include <utility>
 
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
@@ -90,6 +93,134 @@ TEST(ConsoleLayout, RendersTheShellWithItsNavigationAndStatusBar) {
   EXPECT_EQ(out->find("htmx"), std::string::npos);
   // No link to an icon nothing serves.
   EXPECT_EQ(out->find("rel=\"icon\""), std::string::npos);
+}
+
+// A page with the console's meta and whatever else `console` holds.
+auto ConsoleCtx(nlohmann::json console) -> nlohmann::json {
+  return {{"meta",
+           {{"title", "Drops"},
+            {"active", "traffic.drops"},
+            {"user", "ab"},
+            {"role", "viewer"},
+            {"csrf", "tok"},
+            {"console", std::move(console)}}},
+          {"data", nlohmann::json::object()}};
+}
+
+auto ReadAsset(const std::string &name) -> std::string {
+  std::ifstream in(std::string(EINHEIT_UI_FRAMEWORK_ASSETS_DIR) + "/" +
+                   name);
+  std::ostringstream ss;
+  ss << in.rdbuf();
+  return ss.str();
+}
+
+TEST(ConsoleLayout, WithoutStoredPreferencesTheThemeIsTheBrowsersOwn) {
+  auto eng = MakeFrameworkEngine();
+  auto out = eng.Render("console", ConsoleCtx(ConsoleMeta()));
+  ASSERT_TRUE(out.has_value()) << out.error().message;
+  EXPECT_NE(out->find("<html lang=\"en\" data-theme=\"dark\">"),
+            std::string::npos);
+  EXPECT_NE(out->find("localStorage.getItem('einheit:theme')"),
+            std::string::npos);
+  EXPECT_EQ(out->find("einheit-prefs"), std::string::npos);
+  EXPECT_EQ(out->find("data-density"), std::string::npos);
+  // No settings page, no link to one.
+  EXPECT_EQ(out->find("c-menu-settings"), std::string::npos);
+}
+
+TEST(ConsoleLayout, AStoredThemeAndDensityAreOnTheFirstByteOfThePage) {
+  auto eng = MakeFrameworkEngine();
+  struct Case {
+    const char *theme;
+    const char *drawn;
+  };
+  for (const auto &c : {Case{"light", "light"}, Case{"dark", "dark"},
+                        Case{"system", "dark"}}) {
+    auto console = ConsoleMeta();
+    console["prefs"] = {
+        {"theme", c.theme},
+        {"density", "compact"},
+        {"json", "{\"theme\":\"x\",\"time\":{\"zone\":\"utc\"}}"}};
+    console["settings"] = {{"href", "/settings"}, {"label", "Settings"}};
+    auto out = eng.Render("console", ConsoleCtx(console));
+    ASSERT_TRUE(out.has_value()) << out.error().message;
+    // On <html>, by the server: nothing is repainted when a script
+    // has run.
+    const auto html = std::string("<html lang=\"en\" data-theme=\"") +
+                      c.drawn + "\" data-theme-pref=\"" + c.theme +
+                      "\" data-density=\"compact\">";
+    EXPECT_NE(out->find(html), std::string::npos) << c.theme;
+    // The attribute comes before the stylesheet and the script that
+    // resolves "system" before any of the body.
+    EXPECT_LT(out->find("matchMedia('(prefers-color-scheme: light)')"),
+              out->find("/assets/console/console.css"));
+    EXPECT_LT(out->find("matchMedia"), out->find("<body"));
+    // The whole set, for scripts, as an attribute (so escaped).
+    EXPECT_NE(out->find("<meta name=\"einheit-prefs\" content=\"{&quot;"
+                        "theme&quot;:&quot;x&quot;"),
+              std::string::npos);
+    EXPECT_NE(out->find("href=\"/settings\" id=\"c-menu-settings\""),
+              std::string::npos);
+  }
+}
+
+TEST(ConsoleAssets, CompactChangesOnlyDensityTokens) {
+  const auto css = ReadAsset("console/console.css");
+  ASSERT_FALSE(css.empty());
+  const auto at = css.find(":root[data-density=\"compact\"] {");
+  ASSERT_NE(at, std::string::npos);
+  const auto block = css.substr(at, css.find('}', at) - at);
+  for (const char *token :
+       {"--c-fs:", "--c-row-h:", "--c-pad:", "--c-ctl-h:", "--c-gap:"}) {
+    EXPECT_NE(block.find(token), std::string::npos) << token;
+  }
+  // No colour, and a finger still needs what it needs.
+  EXPECT_EQ(block.find('#'), std::string::npos);
+  EXPECT_EQ(block.find("--c-touch"), std::string::npos);
+}
+
+TEST(ConsoleAssets, EveryPaletteNamesEveryColourAndBothActionColours) {
+  const auto css = ReadAsset("console/console.css");
+  const auto block_of = [&](const std::string &head) {
+    const auto at = css.find(head);
+    EXPECT_NE(at, std::string::npos) << head;
+    if (at == std::string::npos) return std::string();
+    return css.substr(at, css.find("\n}", at) - at);
+  };
+  const auto dark = block_of(
+      ":root, [data-palette=\"dark\"], [data-palette=\"contrast\"] {");
+  const auto light =
+      block_of(":root[data-theme=\"light\"], [data-palette=\"light\"] {");
+  for (const char *token :
+       {"--c-bg:", "--c-panel:", "--c-border:", "--c-text:", "--c-muted:",
+        "--c-red:", "--c-red-text:", "--c-amber:", "--c-green:",
+        "--c-blue:", "--c-sel:", "--c-hover:", "--c-solid-bg:",
+        "--c-pending-bg:", "--c-shadow:",
+        // An action's colour is said where the palette is, or a part
+        // of the page in another palette would inherit the page's.
+        "--c-act-allow:", "--c-act-drop:", "--c-act-other:"}) {
+    EXPECT_NE(dark.find(token), std::string::npos) << "dark " << token;
+    EXPECT_NE(light.find(token), std::string::npos) << "light " << token;
+  }
+  EXPECT_NE(css.find("[data-palette=\"contrast\"] {\n  --c-bg: #000000;"),
+            std::string::npos);
+}
+
+TEST(ConsoleAssets, TheScriptKeepsTheContractThePagesUse) {
+  const auto js = ReadAsset("console/console.js");
+  for (const char *want :
+       {"meta[name=\"einheit-prefs\"]", "prefs: prefs, setPref: setPref",
+        "formatTime: formatTime", "time[data-ts]", "console:choice",
+        "console:theme", "prefers-color-scheme: light"}) {
+    EXPECT_NE(js.find(want), std::string::npos) << want;
+  }
+  // With stored preferences the browser's own store is left alone.
+  EXPECT_LT(js.find("if (prefs) {"),
+            js.find("localStorage.setItem('einheit:theme'"));
+  // The bundle carries Vim keys for an editor that asks for them.
+  const auto cm = ReadAsset("cm6/codemirror.js");
+  EXPECT_NE(cm.find("vim"), std::string::npos);
 }
 
 TEST(ConsoleLayout, WrapsAClassicPageAndNeedsNeitherSectionNorCrumbs) {

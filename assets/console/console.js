@@ -30,6 +30,21 @@
 //                            [data-confirm] asks first, in the console's
 //                            own dialog (see ask()), with
 //                            data-confirm-text, -effect, -kind, -ok.
+//   [data-choice]            a segmented control that is a choice of
+//                            one: its buttons carry data-value, the
+//                            pressed one is the value, and a click
+//                            raises `console:choice` {name, value}.
+//   time[data-ts]            a moment, in epoch seconds, written the
+//                            way the user asked for it (relative or
+//                            absolute, the browser's zone or UTC);
+//                            data-ts-form is `time`, `datetime` (the
+//                            default) or `date`. What the server wrote
+//                            inside stays when there is no script.
+//
+// What the signed-in user chose is in <meta name="einheit-prefs">, put
+// there by the product (see the layout's header), and is
+// `Console.prefs`. `Console.setPref(key, value)` applies a change to
+// this page at once; saving it is the product's own request.
 (function () {
   'use strict';
 
@@ -60,11 +75,43 @@
     return url + (url.indexOf('?') < 0 ? '?' : '&') + q;
   }
 
+  // ---- what the user chose -----------------------------------------------
+
+  // The product's stored preferences, or null when it keeps none.
+  var prefs = (function () {
+    var el = $('meta[name="einheit-prefs"]');
+    if (!el) return null;
+    try { return JSON.parse(el.content) || null; } catch (e) { return null; }
+  })();
+
+  function timePref(key, fallback) {
+    return prefs && prefs.time && prefs.time[key] || fallback;
+  }
+
   // ---- theme ---------------------------------------------------------
 
-  function setTheme(t) {
+  var systemLight = window.matchMedia
+      ? window.matchMedia('(prefers-color-scheme: light)') : null;
+
+  // `choice` is dark, light or system; what is drawn is dark or light.
+  function themeOf(choice) {
+    if (choice === 'system') {
+      return systemLight && systemLight.matches ? 'light' : 'dark';
+    }
+    return choice === 'light' ? 'light' : 'dark';
+  }
+
+  function setTheme(choice) {
+    var t = themeOf(choice);
     root.dataset.theme = t;
-    try { localStorage.setItem('einheit:theme', t); } catch (e) { /* off */ }
+    if (prefs) {
+      // The product keeps the choice; the browser's own store would
+      // only disagree with it on the next machine.
+      prefs.theme = choice;
+      root.dataset.themePref = choice;
+    } else {
+      try { localStorage.setItem('einheit:theme', t); } catch (e) { /* off */ }
+    }
     $$('[data-theme-label]').forEach(function (el) {
       el.textContent = t === 'dark' ? 'Light theme' : 'Dark theme';
     });
@@ -73,6 +120,117 @@
                               (t === 'dark' ? 'sun' : 'moon'));
     });
     plots.forEach(function (p) { p.rebuild(); });
+    doc.dispatchEvent(new CustomEvent('console:theme', { detail: t }));
+  }
+
+  // Apply one preference to this page now. Saving is the caller's.
+  function setPref(key, value) {
+    if (key === 'theme') { setTheme(value); return; }
+    if (!prefs) return;
+    if (key === 'density') {
+      prefs.density = value;
+      root.dataset.density = value;
+      plots.forEach(function (p) { p.rebuild(); });
+      return;
+    }
+    if (key === 'time_style' || key === 'time_zone') {
+      prefs.time = prefs.time || {};
+      prefs.time[key === 'time_style' ? 'style' : 'zone'] = value;
+      renderTimes(doc);
+      return;
+    }
+    prefs[key] = value;
+  }
+
+  // The theme button of the account menu: the other theme, kept by the
+  // product when it keeps preferences.
+  function toggleTheme() {
+    var next = root.dataset.theme === 'light' ? 'dark' : 'light';
+    setTheme(next);
+    if (prefs && prefs.save_url) {
+      postJson(prefs.save_url, { theme: next });
+    }
+  }
+
+  // ---- moments --------------------------------------------------------------
+
+  function two(n) { return (n < 10 ? '0' : '') + n; }
+
+  // The parts of a moment in the zone the user asked for.
+  function partsOf(d) {
+    if (timePref('zone', 'browser') === 'utc') {
+      return { y: d.getUTCFullYear(), mo: d.getUTCMonth() + 1,
+               d: d.getUTCDate(), h: d.getUTCHours(),
+               mi: d.getUTCMinutes(), s: d.getUTCSeconds() };
+    }
+    return { y: d.getFullYear(), mo: d.getMonth() + 1, d: d.getDate(),
+             h: d.getHours(), mi: d.getMinutes(), s: d.getSeconds() };
+  }
+
+  // Always 24 hours; `form` is time, datetime or date. UTC says so.
+  function absoluteTime(ts, form) {
+    var p = partsOf(new Date(ts * 1000));
+    var day = p.y + '-' + two(p.mo) + '-' + two(p.d);
+    var clock = two(p.h) + ':' + two(p.mi) + ':' + two(p.s);
+    var utc = timePref('zone', 'browser') === 'utc' ? ' UTC' : '';
+    if (form === 'date') return day;
+    if (form === 'time') return clock + utc;
+    return day + ' ' + clock + utc;
+  }
+
+  function relativeTime(ts, now) {
+    var s = Math.round(now - ts);
+    var ahead = s < 0;
+    s = Math.abs(s);
+    var text = s < 5 ? '' : s < 90 ? s + ' s'
+        : s < 5400 ? Math.round(s / 60) + ' min'
+        : s < 129600 ? Math.round(s / 3600) + ' h'
+        : Math.round(s / 86400) + ' d';
+    if (!text) return 'just now';
+    return ahead ? 'in ' + text : text + ' ago';
+  }
+
+  function formatTime(ts, form) {
+    if (timePref('style', 'absolute') === 'relative') {
+      return relativeTime(ts, Date.now() / 1000);
+    }
+    return absoluteTime(ts, form);
+  }
+
+  function renderTimes(scope) {
+    $$('time[data-ts]', scope).forEach(function (el) {
+      var ts = Number(el.dataset.ts);
+      if (!isFinite(ts) || ts <= 0) return;
+      el.textContent = formatTime(ts, el.dataset.tsForm || 'datetime');
+      // Whichever is shown, the other is one hover away.
+      el.title = absoluteTime(ts, 'datetime');
+      el.setAttribute('datetime', new Date(ts * 1000).toISOString());
+    });
+  }
+
+  function initTimes() {
+    renderTimes(doc);
+    doc.addEventListener('console:polled', function (e) {
+      renderTimes(e.target && e.target.querySelectorAll ? e.target : doc);
+    });
+    every(20000, function () {
+      if (timePref('style', 'absolute') === 'relative') renderTimes(doc);
+    });
+  }
+
+  // ---- a choice of one -------------------------------------------------------
+
+  function choose(btn) {
+    var seg = btn.closest('[data-choice]');
+    if (btn.disabled || seg.hasAttribute('aria-disabled')) return;
+    $$('button[data-value]', seg).forEach(function (b) {
+      b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+    });
+    seg.dataset.chosen = btn.dataset.value;
+    seg.dispatchEvent(new CustomEvent('console:choice', {
+      bubbles: true,
+      detail: { name: seg.dataset.choice, value: btn.dataset.value },
+    }));
   }
 
   // ---- menus ----------------------------------------------------------
@@ -231,11 +389,16 @@
   function initClock() {
     var el = $('[data-clock]');
     if (!el) return;
-    var fmt = new Intl.DateTimeFormat(undefined, {
+    var local = new Intl.DateTimeFormat(undefined, {
       hour: '2-digit', minute: '2-digit', second: '2-digit',
       hour12: false, timeZoneName: 'short',
     });
-    every(1000, function () { el.textContent = fmt.format(new Date()); });
+    every(1000, function () {
+      // In the zone every other moment on the page is written in.
+      el.textContent = timePref('zone', 'browser') === 'utc'
+          ? absoluteTime(Date.now() / 1000, 'time')
+          : local.format(new Date());
+    });
   }
 
   // ---- polled regions ------------------------------------------------------
@@ -523,9 +686,8 @@
   }
 
   function clockOf(t) {
-    var d = new Date(t * 1000);
-    var h = d.getHours(), m = d.getMinutes();
-    return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+    var p = partsOf(new Date(t * 1000));
+    return two(p.h) + ':' + two(p.mi);
   }
 
   function withAlpha(color, a) {
@@ -1342,9 +1504,11 @@
       return;
     }
     if (t.closest('[data-theme-toggle]')) {
-      setTheme(root.dataset.theme === 'light' ? 'dark' : 'light');
+      toggleTheme();
       return;
     }
+    var choice = t.closest('[data-choice] button[data-value]');
+    if (choice) { choose(choice); return; }
     var segBtn = t.closest('[data-seg] button');
     if (segBtn) {
       var q = params();
@@ -1385,7 +1549,14 @@
   }
 
   function init() {
-    setTheme(root.dataset.theme === 'light' ? 'light' : 'dark');
+    setTheme(prefs && prefs.theme ||
+             (root.dataset.theme === 'light' ? 'light' : 'dark'));
+    if (systemLight && systemLight.addEventListener) {
+      systemLight.addEventListener('change', function () {
+        if (prefs && prefs.theme === 'system') setTheme('system');
+      });
+    }
+    initTimes();
     initCmd();
     initFilter();
     renderChips();
@@ -1407,7 +1578,9 @@
     });
     // For a page's own script: the same POST, and the theme's colours.
     window.Console = { postJson: postJson, cssVar: cssVar, ask: ask,
-                       openSheet: openSheet, closeSheet: closeSheet };
+                       openSheet: openSheet, closeSheet: closeSheet,
+                       prefs: prefs, setPref: setPref,
+                       formatTime: formatTime, renderTimes: renderTimes };
     // For the end-to-end test: the page finished wiring itself up.
     root.dataset.consoleReady = 'true';
   }

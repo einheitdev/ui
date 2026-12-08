@@ -58,7 +58,11 @@
        format("woff2");
 }
 
-:root {
+/* The colours are a palette, and a palette can be asked for by a part
+ * of the page as well as by the page: `data-palette` on an element
+ * draws it and what is in it in that palette whatever the theme is
+ * (an editor that stays dark on a light console). */
+:root, [data-palette="dark"], [data-palette="contrast"] {
   color-scheme: dark;
   --c-bg: #0d0e10;
   --c-panel: #15171a;
@@ -85,6 +89,13 @@
   --c-pending-bg: #2a2414;
   --c-pending-border: #5c4d22;
   --c-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  /* A rule's action, as the FWL highlighter colours the keyword. */
+  --c-act-allow: var(--c-green);
+  --c-act-drop: var(--c-red-text);
+  --c-act-other: var(--c-text);
+}
+
+:root {
   --c-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI",
             sans-serif;
   --c-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo,
@@ -122,13 +133,35 @@
   --c-toolbar-h: 56px;
   --c-status-h: 30px;
   --c-rail-w: 224px;
-  /* A rule's action, as the FWL highlighter colours the keyword. */
-  --c-act-allow: var(--c-green);
-  --c-act-drop: var(--c-red-text);
-  --c-act-other: var(--c-text);
 }
 
-:root[data-theme="light"] {
+/* The same console, tighter: for whoever wants more rows on a screen.
+ * Only the density tokens change; what a finger needs does not. */
+:root[data-density="compact"] {
+  --c-fs: 14px;
+  --c-fs-sm: 13px;
+  --c-fs-xs: 12px;
+  --c-fs-2xs: 11px;
+  --c-fs-lg: 16px;
+  --c-fs-xl: 20px;
+  --c-lh: 1.4;
+  --c-row-h: 32px;
+  --c-th-h: 28px;
+  --c-head-h: 36px;
+  --c-pad: 12px;
+  --c-pad-y: 8px;
+  --c-cell-pad: 6px;
+  --c-gap: 10px;
+  --c-gap-fld: 10px;
+  --c-ctl-h: 30px;
+  --c-ctl-pad: 10px;
+  --c-top-h: 44px;
+  --c-toolbar-h: 46px;
+  --c-status-h: 26px;
+  --c-rail-w: 200px;
+}
+
+:root[data-theme="light"], [data-palette="light"] {
   color-scheme: light;
   --c-bg: #f6f6f3;
   --c-panel: #ffffff;
@@ -158,7 +191,35 @@
   /* 4.5:1 on a hovered and on a selected row too, which --c-green
    * on paper is not. */
   --c-act-allow: #156f47;
+  --c-act-drop: var(--c-red-text);
+  --c-act-other: var(--c-text);
 }
+
+/* Dark with nothing held back: black ground, white text, and every
+ * colour at its brightest. For a bad projector or tired eyes. */
+[data-palette="contrast"] {
+  --c-bg: #000000;
+  --c-panel: #0a0a0a;
+  --c-panel2: #161616;
+  --c-border: #4a4a4a;
+  --c-border-strong: #7a7a7a;
+  --c-row: #2a2a2a;
+  --c-grid: #2a2a2a;
+  --c-text: #ffffff;
+  --c-text2: #f0f0f0;
+  --c-muted: #c8c8c8;
+  --c-dim: #a8a8a8;
+  --c-red: #ff6b60;
+  --c-red-text: #ff8f86;
+  --c-amber: #ffd479;
+  --c-green: #8ff0bd;
+  --c-blue: #9cc8ff;
+  --c-violet: #cfbfff;
+  --c-cyan: #9be7f2;
+  --c-hover: #1c1c1c;
+}
+/* A part of the page in a palette of its own is drawn in it. */
+[data-palette] { background: var(--c-bg); color: var(--c-text); }
 
 * { box-sizing: border-box; }
 
@@ -2847,3 +2908,90 @@ th[aria-sort="descending"] .c-th-sort { color: var(--c-text); }
 .c-entry-why > .c-clamp1 { flex: 1 1 0; white-space: nowrap; }
 /* A state's dot before the word that says it (a link that is up). */
 .c-dot-lead { display: inline-block; margin-right: 7px; vertical-align: 1px; }
+
+
+/* ---- settings: a list of choices ---------------------------------------- */
+
+/* One setting a row: what it is (and an i for the long of it) on the
+ * left, its control on the right; under each other where there is no
+ * room for both. */
+.c-set { margin: 0; padding: 0; list-style: none; }
+.c-set > li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  min-height: calc(var(--c-ctl-h) + 2 * var(--c-pad-y));
+  padding: var(--c-pad-y) var(--c-pad);
+  border-bottom: 1px solid var(--c-row);
+}
+.c-set > li:last-child { border-bottom: 0; }
+.c-set-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 180px;
+  min-width: 0;
+  color: var(--c-text);
+}
+.c-set-label .c-ic { flex: none; color: var(--c-muted); }
+.c-set-label code {
+  font-family: var(--c-mono);
+  font-size: var(--c-fs-sm);
+}
+.c-set-control {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+.c-set-control .c-seg { flex-wrap: wrap; max-width: 100%; }
+.c-set-control .c-seg button { min-height: calc(var(--c-ctl-h) - 8px); }
+.c-set-control select, .c-set-control input[type="number"] {
+  height: var(--c-ctl-h);
+  padding: 0 var(--c-ctl-pad);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--c-rs);
+  background: var(--c-bg);
+  color: var(--c-text);
+  font-family: var(--c-mono);
+  font-size: var(--c-fs-sm);
+}
+.c-set-control input[type="number"] { width: 7ch; box-sizing: content-box; }
+.c-set-control select:focus, .c-set-control input:focus {
+  outline: 0;
+  border-color: var(--c-blue);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--c-blue) 28%, transparent);
+}
+.c-set-unit { font-size: var(--c-fs-xs); color: var(--c-muted); }
+/* What a setting is now when the caller may not change it. */
+.c-set-value {
+  font-family: var(--c-mono);
+  font-size: var(--c-fs-sm);
+  color: var(--c-text2);
+}
+/* "saved", or why not, beside the control that was changed. */
+.c-set-state {
+  flex: none;
+  min-width: 5ch;
+  font-size: var(--c-fs-xs);
+  color: var(--c-muted);
+}
+.c-set-state[data-state="good"] { color: var(--c-green); }
+.c-set-state[data-state="bad"] { color: var(--c-red-text); flex: 1 1 100%; }
+.c-seg[aria-disabled="true"] { opacity: 0.6; }
+.c-seg[aria-disabled="true"] button { cursor: default; }
+@container page (max-width: 560px) {
+  .c-set-label { flex-basis: 100%; }
+  .c-set-control { flex: 1 1 100%; }
+}
+@media (pointer: coarse) {
+  .c-set-control .c-seg button { min-height: calc(var(--c-touch) - 8px); }
+}
+/* An editor draws its text at the size its user asked for. */
+.c-editor[data-font-size] .cm-scroller {
+  font-size: var(--c-editor-fs, var(--c-fs-sm));
+}
