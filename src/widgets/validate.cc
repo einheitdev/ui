@@ -273,6 +273,248 @@ auto Trim(std::string_view s) -> std::string_view {
   return s;
 }
 
+// -- ssh-pubkey ----------------------------------------------------------
+//
+// One OpenSSH public key per line, as a .pub file holds it: the type,
+// the key in base64, and a comment. What a box should let in, and
+// nothing that changes what a key may do: no options before the type
+// (command=, from=), no certificates, no DSA, no RSA under 3072 bits.
+// A private key pasted by mistake is named as one, so that whoever
+// pasted it knows it was refused for that and not kept.
+
+constexpr std::size_t kSshMaxKeys = 20;
+constexpr std::size_t kSshMaxLine = 16384;
+constexpr std::size_t kSshMaxComment = 256;
+constexpr int kSshRsaMinBits = 3072;
+constexpr int kSshRsaMaxBits = 16384;
+
+constexpr std::array<std::string_view, 7> kSshTypes = {{
+    "ssh-ed25519",
+    "ecdsa-sha2-nistp256",
+    "ecdsa-sha2-nistp384",
+    "ecdsa-sha2-nistp521",
+    "ssh-rsa",
+    "sk-ssh-ed25519@openssh.com",
+    "sk-ecdsa-sha2-nistp256@openssh.com",
+}};
+
+auto IsSshType(std::string_view t) -> bool {
+  return std::find(kSshTypes.begin(), kSshTypes.end(), t) != kSshTypes.end();
+}
+
+// A word that names a key type, taken or not.
+auto LooksLikeSshType(std::string_view t) -> bool {
+  return t.starts_with("ssh-") || t.starts_with("ecdsa-") ||
+         t.starts_with("sk-") || t.find("@openssh.com") != t.npos;
+}
+
+auto Base64Value(char c) -> int {
+  if (c >= 'A' && c <= 'Z') return c - 'A';
+  if (c >= 'a' && c <= 'z') return c - 'a' + 26;
+  if (IsDigit(c)) return c - '0' + 52;
+  if (c == '+') return 62;
+  if (c == '/') return 63;
+  return -1;
+}
+
+// Strict base64: the standard alphabet, padded to a multiple of four.
+auto DecodeBase64(std::string_view s, std::string *out) -> bool {
+  if (s.empty() || s.size() % 4 != 0) return false;
+  out->clear();
+  for (std::size_t i = 0; i < s.size(); i += 4) {
+    int v[4];
+    int pad = 0;
+    for (int k = 0; k < 4; ++k) {
+      const char c = s[i + k];
+      if (c == '=') {
+        // Padding only at the very end, and at most two.
+        if (i + 4 != s.size() || k < 2) return false;
+        v[k] = 0;
+        ++pad;
+      } else {
+        if (pad) return false;
+        v[k] = Base64Value(c);
+        if (v[k] < 0) return false;
+      }
+    }
+    const std::uint32_t n = (v[0] << 18) | (v[1] << 12) | (v[2] << 6) | v[3];
+    out->push_back(static_cast<char>((n >> 16) & 0xff));
+    if (pad < 2) out->push_back(static_cast<char>((n >> 8) & 0xff));
+    if (pad < 1) out->push_back(static_cast<char>(n & 0xff));
+  }
+  return true;
+}
+
+// The SSH wire format's `string`: a 32-bit length, then the bytes.
+auto ReadSshString(std::string_view *blob, std::string_view *out) -> bool {
+  if (blob->size() < 4) return false;
+  const auto *b = reinterpret_cast<const unsigned char *>(blob->data());
+  const std::uint32_t len = (std::uint32_t{b[0]} << 24) |
+                            (std::uint32_t{b[1]} << 16) |
+                            (std::uint32_t{b[2]} << 8) | b[3];
+  if (len > blob->size() - 4) return false;
+  *out = blob->substr(4, len);
+  blob->remove_prefix(4 + len);
+  return true;
+}
+
+// Bits of a positive mpint, or -1 for one that is not.
+auto MpintBits(std::string_view m) -> int {
+  if (m.empty() || (static_cast<unsigned char>(m[0]) & 0x80)) return -1;
+  while (!m.empty() && m[0] == '\0') m.remove_prefix(1);
+  if (m.empty()) return -1;
+  int top = 0;
+  for (auto c = static_cast<unsigned char>(m[0]); c; c >>= 1) ++top;
+  return static_cast<int>((m.size() - 1) * 8) + top;
+}
+
+auto Damaged() -> std::string {
+  return "The key's data is damaged: copy the whole line again";
+}
+
+// The blob of a key of type `type` (one of kSshTypes), held to its
+// type's layout exactly. "" when it is a key this field takes.
+auto CheckSshBlob(std::string_view type, std::string_view blob)
+    -> std::string {
+  std::string_view name;
+  if (!ReadSshString(&blob, &name) || name != type) return Damaged();
+  std::string_view a, b, c;
+  if (type == "ssh-ed25519") {
+    if (!ReadSshString(&blob, &a) || a.size() != 32) return Damaged();
+  } else if (type == "sk-ssh-ed25519@openssh.com") {
+    if (!ReadSshString(&blob, &a) || a.size() != 32 ||
+        !ReadSshString(&blob, &b) || b.empty()) {
+      return Damaged();
+    }
+  } else if (type.starts_with("ecdsa-sha2-") ||
+             type == "sk-ecdsa-sha2-nistp256@openssh.com") {
+    const bool sk = type.starts_with("sk-");
+    const auto curve = sk ? std::string_view("nistp256") : type.substr(11);
+    const std::size_t point = curve == "nistp256"   ? 65
+                              : curve == "nistp384" ? 97
+                                                    : 133;
+    if (!ReadSshString(&blob, &a) || a != curve ||
+        !ReadSshString(&blob, &b) || b.size() != point || b[0] != '\x04') {
+      return Damaged();
+    }
+    if (sk && (!ReadSshString(&blob, &c) || c.empty())) return Damaged();
+  } else if (type == "ssh-rsa") {
+    if (!ReadSshString(&blob, &a) || !ReadSshString(&blob, &b)) {
+      return Damaged();
+    }
+    const int bits = MpintBits(b);
+    if (MpintBits(a) < 0 || bits < 0) return Damaged();
+    if (bits < kSshRsaMinBits) {
+      return "This RSA key has " + std::to_string(bits) +
+             " bits: 3072 or more are taken";
+    }
+    if (bits > kSshRsaMaxBits) {
+      return "This RSA key has " + std::to_string(bits) +
+             " bits: at most 16384 are taken";
+    }
+  }
+  return blob.empty() ? "" : Damaged();
+}
+
+// One line of the field: one key.
+auto CheckSshLine(std::string_view line) -> std::string {
+  if (line.size() > kSshMaxLine) return Damaged();
+  const auto sp = line.find(' ');
+  const auto type = line.substr(0, sp);
+  if (!IsSshType(type)) {
+    if (type.find("-cert-v01@openssh.com") != type.npos) {
+      return "A certificate is not taken: paste the plain public key";
+    }
+    // A taken type later on the line: options were written before it.
+    std::size_t at = sp;
+    while (at != std::string_view::npos) {
+      const auto next = line.find(' ', at + 1);
+      const auto word = line.substr(
+          at + 1, next == line.npos ? line.npos : next - at - 1);
+      if (IsSshType(word)) {
+        return "Options before the key, like command= or from=, are not "
+               "taken: paste the key alone, starting with its type";
+      }
+      at = next;
+    }
+    if (LooksLikeSshType(type) && type.find('=') == type.npos) {
+      return std::string(type) +
+             " keys are not taken: use ed25519, ECDSA, RSA of 3072 bits or "
+             "more, or a security key";
+    }
+    return "This is not an SSH public key: a line like ssh-ed25519 AAAA... "
+           "name";
+  }
+  if (sp == std::string_view::npos) return Damaged();
+  const auto rest = line.substr(sp + 1);
+  const auto sp2 = rest.find(' ');
+  const auto data = rest.substr(0, sp2);
+  const auto comment = sp2 == std::string_view::npos ? std::string_view()
+                                                     : rest.substr(sp2 + 1);
+  std::string blob;
+  if (!DecodeBase64(data, &blob)) return Damaged();
+  if (auto why = CheckSshBlob(type, blob); !why.empty()) return why;
+  const bool control =
+      std::any_of(comment.begin(), comment.end(), [](char ch) {
+        const auto u = static_cast<unsigned char>(ch);
+        return u < 0x20 || u == 0x7f;
+      });
+  if (control) return "The comment after the key is one line of text";
+  if (comment.size() > kSshMaxComment) {
+    return "The comment after the key is longer than 256 characters";
+  }
+  return "";
+}
+
+auto CheckSshPubkeys(std::string_view v) -> std::string {
+  if (v.find("PRIVATE KEY-----") != v.npos ||
+      v.find("PuTTY-User-Key-File") != v.npos) {
+    return "This is a private key: paste the public key instead, the line "
+           "in the .pub file. A private key is never kept";
+  }
+  if (v.find("BEGIN SSH2 PUBLIC KEY") != v.npos) {
+    return "This is an SSH2 key file: convert it with ssh-keygen -i -f "
+           "<file> and paste the line that prints";
+  }
+  std::vector<std::string_view> lines;
+  for (const auto line : SplitOn(v, '\n')) {
+    if (!line.empty()) lines.push_back(line);
+  }
+  if (lines.size() > kSshMaxKeys) return "At most 20 keys at once";
+  for (std::size_t i = 0; i < lines.size(); ++i) {
+    const auto why = CheckSshLine(lines[i]);
+    if (why.empty()) continue;
+    return lines.size() > 1 ? "Line " + std::to_string(i + 1) + ": " + why
+                            : why;
+  }
+  return "";
+}
+
+// Line breaks made one, each line trimmed and its blanks made single
+// spaces, empty lines gone.
+auto TidySshPubkeys(std::string_view v) -> std::string {
+  std::string out;
+  std::string line;
+  auto flush = [&] {
+    while (!line.empty() && line.back() == ' ') line.pop_back();
+    if (line.empty()) return;
+    if (!out.empty()) out.push_back('\n');
+    out += line;
+    line.clear();
+  };
+  for (const char c : v) {
+    if (c == '\n' || c == '\r') {
+      flush();
+    } else if (c == ' ' || c == '\t' || c == '\f' || c == '\v') {
+      if (!line.empty() && line.back() != ' ') line.push_back(' ');
+    } else {
+      line.push_back(c);
+    }
+  }
+  flush();
+  return out;
+}
+
 auto Lower(std::string_view s) -> std::string {
   std::string out(s);
   for (auto &c : out) {
@@ -306,14 +548,14 @@ struct Type {
   bool keep_case = false;
 };
 
-constexpr std::array<Type, 22> kTypes = {{
+constexpr std::array<Type, 23> kTypes = {{
     {"ipv4"}, {"ipv6"}, {"ip"}, {"cidr4"}, {"cidr"}, {"ip-or-cidr"},
     {"ip4-or-cidr4"}, {"ip4-range"}, {"mac"}, {"port"}, {"port-range"},
     {"host"}, {"hostname"}, {"ifname", false, true},
     {"ident", false, true}, {"label", false, true}, {"int"},
     {"duration"},
     {"path", false, true}, {"pem", true, true}, {"comment", true, true},
-    {"secret", true, true},
+    {"secret", true, true}, {"ssh-pubkey", true, true},
 }};
 
 auto Find(std::string_view type) -> const Type * {
@@ -364,6 +606,8 @@ auto TidyOne(const Type &t, std::string_view raw, const FieldOptions &opts)
       }
     }
     return std::string(Trim(out));
+  } else if (t.name == "ssh-pubkey") {
+    return TidySshPubkeys(v);
   }
   return v;
 }
@@ -485,6 +729,7 @@ auto CheckOne(const Type &t, const std::string &v, const FieldOptions &opts)
     });
     return control ? "A comment is one line of text" : "";
   }
+  if (n == "ssh-pubkey") return CheckSshPubkeys(v);
   return "";
 }
 

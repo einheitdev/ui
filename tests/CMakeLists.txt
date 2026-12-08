@@ -235,6 +235,11 @@ if(Python3_FOUND)
   add_test(NAME BuildCm6
     COMMAND ${Python3_EXECUTABLE}
             ${PROJECT_SOURCE_DIR}/tools/test_build_cm6.py)
+  # The terminal's xterm.js: which tarball, which files, what --check
+  # compares. No network: the fetch is handed in.
+  add_test(NAME BuildXterm
+    COMMAND ${Python3_EXECUTABLE}
+            ${PROJECT_SOURCE_DIR}/tools/test_build_xterm.py)
 endif()
 
 add_executable(test_redirect test_redirect.cc)

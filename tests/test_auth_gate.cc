@@ -95,6 +95,17 @@ class GatedServer {
     CROW_ROUTE(app_, "/public.css")
     ([] { return crow::response(200, "body{}"); });
     events_.Mount(app_);
+    // A socket that acts for its caller: what onaccept is told.
+    CROW_WEBSOCKET_ROUTE(app_, "/ws-who")
+        .onaccept([this](const crow::request &req, void ** /*data*/) {
+          seen_ = UpgradeCallerOf(GateOf(app_), req);
+          return seen_.has_value();
+        })
+        .onopen([](crow::websocket::connection & /*conn*/) {})
+        .onclose([](crow::websocket::connection & /*conn*/,
+                    const std::string & /*reason*/, uint16_t /*code*/) {})
+        .onmessage([](crow::websocket::connection & /*conn*/,
+                      const std::string & /*data*/, bool /*binary*/) {});
     InstallNotFound(app_, &engine_);
 
     app_.bindaddr("127.0.0.1").port(port_);
@@ -116,7 +127,16 @@ class GatedServer {
 
   auto Port() const -> std::uint16_t { return port_; }
 
+  /// What the last upgrade of /ws-who was told about its caller.
+  auto Seen() const -> std::optional<UpgradeCaller> { return seen_; }
+
+  /// The gate, for asking about a session.
+  auto GateState() -> std::shared_ptr<auth::GateState> {
+    return GateOf(app_);
+  }
+
  private:
+  std::optional<UpgradeCaller> seen_;
   std::uint16_t port_;
   render::TemplateEngine engine_;
   EventStream events_;
@@ -661,6 +681,44 @@ TEST_F(Gate, WebSocketNeedsASession) {
   auto r = c.Get("/data", {{"Cookie", cookie}});
   ASSERT_TRUE(r);
   EXPECT_EQ(r->status, 200);
+}
+
+TEST_F(Gate, ASocketThatActsForItsCallerKnowsWhoAndTheirToken) {
+  AddUser("alice", Role::Operator);
+  GatedServer srv(Users());
+  auto c = srv.Client();
+  EXPECT_FALSE(TryUpgrade(srv.Port(), "/ws-who", ""));
+  EXPECT_FALSE(srv.Seen().has_value());
+  const auto cookie = LogIn(c, "alice", kPassword);
+  ASSERT_FALSE(cookie.empty());
+  EXPECT_FALSE(TryUpgrade(srv.Port(), "/ws-who",
+                          "Cookie: " + cookie +
+                              "\r\nOrigin: https://evil.example\r\n"));
+  EXPECT_FALSE(srv.Seen().has_value());
+  ASSERT_TRUE(
+      TryUpgrade(srv.Port(), "/ws-who", "Cookie: " + cookie + "\r\n"));
+  const auto seen = srv.Seen();
+  ASSERT_TRUE(seen.has_value());
+  EXPECT_EQ(seen->principal.user, "alice");
+  EXPECT_EQ(seen->principal.role, Role::Operator);
+  EXPECT_EQ(seen->csrf, SessionCsrf(c, cookie));
+  EXPECT_TRUE(TokensEqual(seen->csrf, SessionCsrf(c, cookie)));
+  // The session is asked about while the socket is open, and ends with
+  // the logout.
+  ASSERT_TRUE(SessionPrincipal(srv.GateState(), seen->session));
+  EXPECT_FALSE(SessionPrincipal(srv.GateState(), "forged"));
+  auto out = c.Post("/logout", httplib::Headers{{"Cookie", cookie}},
+                    "csrf=" + seen->csrf,
+                    "application/x-www-form-urlencoded");
+  ASSERT_TRUE(out);
+  EXPECT_FALSE(SessionPrincipal(srv.GateState(), seen->session));
+}
+
+TEST(GateUnarmed, ASocketThatActsForItsCallerHasNobody) {
+  App app;
+  crow::request req;
+  EXPECT_FALSE(UpgradeCallerOf(GateOf(app), req).has_value());
+  EXPECT_FALSE(SessionPrincipal(GateOf(app), "anything").has_value());
 }
 
 TEST_F(Gate, AccountCreatedWhileRunningEndsSetupMode) {
