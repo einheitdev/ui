@@ -75,6 +75,9 @@
   --c-text2: #c3c5c7;
   --c-muted: #9a9da3;
   --c-dim: #6c7077;
+  /* A column heading: quieter than --c-muted, and still 4.5:1 on a
+   * panel, which --c-dim is not. */
+  --c-head: #858990;
   --c-red: #ff5a4e;
   --c-red-text: #ff7a70;
   --c-amber: #e6c07b;
@@ -174,6 +177,7 @@
   --c-text2: #2e2e2c;
   --c-muted: #5a5a57;
   --c-dim: #7d7d78;
+  --c-head: #696965;
   --c-red: #e0312b;
   --c-red-text: #c9302a;
   --c-amber: #8a5a00;
@@ -209,6 +213,7 @@
   --c-text2: #f0f0f0;
   --c-muted: #c8c8c8;
   --c-dim: #a8a8a8;
+  --c-head: #a8a8a8;
   --c-red: #ff6b60;
   --c-red-text: #ff8f86;
   --c-amber: #ffd479;
@@ -1024,7 +1029,7 @@ body.c-app {
   letter-spacing: 0.05em;
   text-transform: uppercase;
   text-align: left;
-  color: var(--c-dim);
+  color: var(--c-head);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1362,7 +1367,7 @@ body.c-app {
   letter-spacing: 0.05em;
   text-transform: uppercase;
   text-align: left;
-  color: var(--c-dim);
+  color: var(--c-head);
 }
 .c-legacy .data-table td {
   height: var(--c-row-h);
@@ -2371,7 +2376,7 @@ th[aria-sort="descending"] .c-th-sort { color: var(--c-text); }
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: var(--c-dim);
+  color: var(--c-head);
 }
 .c-rule {
   border-bottom: 1px solid var(--c-row);

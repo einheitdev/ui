@@ -4,6 +4,8 @@
 /// breakage in partial templates without standing up an adapter.
 // Copyright (c) 2026 Einheit Networks
 
+#include <algorithm>
+#include <cmath>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -205,6 +207,56 @@ TEST(ConsoleAssets, EveryPaletteNamesEveryColourAndBothActionColours) {
   }
   EXPECT_NE(css.find("[data-palette=\"contrast\"] {\n  --c-bg: #000000;"),
             std::string::npos);
+}
+
+// The relative luminance of `#rrggbb`, by WCAG's formula.
+auto Luminance(const std::string &hex) -> double {
+  double sum = 0;
+  const double weight[3] = {0.2126, 0.7152, 0.0722};
+  for (int i = 0; i < 3; ++i) {
+    const double c =
+        std::stoi(hex.substr(1 + 2 * i, 2), nullptr, 16) / 255.0;
+    sum += weight[i] *
+           (c <= 0.03928 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4));
+  }
+  return sum;
+}
+
+TEST(ConsoleAssets, AColumnHeadingCanBeReadOnAPanelInEveryPalette) {
+  const auto css = ReadAsset("console/console.css");
+  const auto value_of = [](const std::string &block,
+                           const std::string &token) {
+    const auto at = block.find(token + ": #");
+    EXPECT_NE(at, std::string::npos) << token;
+    if (at == std::string::npos) return std::string("#000000");
+    return block.substr(at + token.size() + 2, 7);
+  };
+  for (const char *head :
+       {":root, [data-palette=\"dark\"], [data-palette=\"contrast\"] {",
+        ":root[data-theme=\"light\"], [data-palette=\"light\"] {",
+        "[data-palette=\"contrast\"] {\n  --c-bg: #000000;"}) {
+    const auto at = css.find(head);
+    ASSERT_NE(at, std::string::npos) << head;
+    const auto block = css.substr(at, css.find("\n}", at) - at);
+    const double fg = Luminance(value_of(block, "--c-head"));
+    // A heading stands on a panel, and on the page where a table has
+    // no panel of its own.
+    for (const char *ground : {"--c-panel", "--c-panel2", "--c-bg"}) {
+      const double bg = Luminance(value_of(block, ground));
+      const double ratio =
+          (std::max(fg, bg) + 0.05) / (std::min(fg, bg) + 0.05);
+      EXPECT_GE(ratio, 4.5) << head << " on " << ground;
+    }
+  }
+  // And the headings use it: none is drawn in the dimmer colour.
+  for (const char *rule :
+       {".c-table th {", ".c-legacy .data-table th {", ".c-rules th {"}) {
+    const auto at = css.find(rule);
+    ASSERT_NE(at, std::string::npos) << rule;
+    const auto block = css.substr(at, css.find("\n}", at) - at);
+    EXPECT_NE(block.find("color: var(--c-head);"), std::string::npos)
+        << rule;
+  }
 }
 
 TEST(ConsoleAssets, TheScriptKeepsTheContractThePagesUse) {
