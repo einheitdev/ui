@@ -3035,3 +3035,8 @@ th[aria-sort="descending"] .c-th-sort { color: var(--c-text); }
 .c-set-stack > li { flex-direction: column; align-items: flex-start; }
 .c-set-stack .c-set-label { flex: none; }
 .c-set-stack .c-set-control { flex: none; }
+/* A setting that is not at its default says so: a word beside its
+ * name, and an edge on the row. */
+.c-set-changed { display: none; }
+.c-set > li[data-changed="true"] { box-shadow: inset 2px 0 0 var(--c-amber); }
+.c-set > li[data-changed="true"] .c-set-changed { display: inline; }
