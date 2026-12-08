@@ -95,6 +95,9 @@
   /* A rule's action, as the FWL highlighter colours the keyword. */
   --c-act-allow: var(--c-green);
   --c-act-drop: var(--c-red-text);
+  /* reject is a drop that answers the sender: drop's neighbour in the
+   * warm colours, and never the same as it. */
+  --c-act-reject: #ff9e64;
   --c-act-other: var(--c-text);
 }
 
@@ -196,6 +199,7 @@
    * on paper is not. */
   --c-act-allow: #156f47;
   --c-act-drop: var(--c-red-text);
+  --c-act-reject: #ad4a12;
   --c-act-other: var(--c-text);
 }
 
@@ -214,6 +218,7 @@
   --c-muted: #c8c8c8;
   --c-dim: #a8a8a8;
   --c-head: #a8a8a8;
+  --c-act-reject: #ffb27d;
   --c-red: #ff6b60;
   --c-red-text: #ff8f86;
   --c-amber: #ffd479;
@@ -1276,6 +1281,11 @@ body.c-app {
   background: color-mix(in srgb, var(--c-red) 13%, transparent);
   box-shadow: inset 3px 0 0 var(--c-red);
 }
+.c-code-line[data-mark="reject"] {
+  background: color-mix(in srgb, var(--c-act-reject) 13%, transparent);
+  box-shadow: inset 2px 0 0 var(--c-act-reject), inset 4px 0 0 var(--c-bg),
+              inset 6px 0 0 var(--c-act-reject);
+}
 .c-code-line[data-mark="allow"] {
   background: color-mix(in srgb, var(--c-green) 13%, transparent);
   box-shadow: inset 3px 0 0 var(--c-green);
@@ -1305,6 +1315,7 @@ body.c-app {
 .e-tok-keyword { color: var(--c-violet); }
 .e-tok-allow { color: var(--c-act-allow); font-weight: 600; }
 .e-tok-drop { color: var(--c-act-drop); font-weight: 600; }
+.e-tok-reject { color: var(--c-act-reject); font-weight: 600; }
 .e-tok-action { color: var(--c-act-other); font-weight: 600; }
 .e-tok-hook { color: var(--c-text); font-weight: 600; }
 .e-tok-field { color: var(--c-cyan); }
@@ -1935,6 +1946,9 @@ body[data-dragging="true"], body[data-dragging="true"] * {
 .c-fld[hidden] { display: none; }
 .c-fld-wide { flex-basis: 100%; }
 .c-fld > span { font-size: var(--c-fs-xs); color: var(--c-muted); }
+/* A line under a field that says what the field is: for a form whose
+ * fields are named by the product's own words (a kind of flow). */
+.c-fld-note { font-size: var(--c-fs-xs); color: var(--c-muted); }
 .c-fld input, .c-fld select, .c-select {
   width: 100%;
   height: var(--c-ctl-h);
@@ -1977,6 +1991,7 @@ body[data-dragging="true"], body[data-dragging="true"] * {
 .c-hint { font-size: var(--c-fs-sm); color: var(--c-muted); line-height: 1.5; }
 .c-hint[hidden] { display: none; }
 .c-hint[data-state="bad"] { color: var(--c-red-text); }
+.c-hint[data-state="warn"] { color: var(--c-amber); }
 .c-table td code { font-family: var(--c-mono); }
 .c-col {
   display: flex;
@@ -2308,10 +2323,18 @@ th[aria-sort="descending"] .c-th-sort { color: var(--c-text); }
 /* The action of a rule is its keyword, in the colour the FWL
  * highlighter gives it, and an edge of that colour on the row. The
  * word is always there: the colour is never the only signal. */
-[data-act] { --c-act: var(--c-act-other); }
+[data-act] {
+  --c-act: var(--c-act-other);
+  --c-act-edge: inset 3px 0 0 var(--c-act);
+}
 [data-act="allow"] { --c-act: var(--c-act-allow); }
-[data-act="drop"], [data-act="default"], [data-act="reject"] {
-  --c-act: var(--c-act-drop);
+[data-act="drop"], [data-act="default"] { --c-act: var(--c-act-drop); }
+/* A reject is a drop that sends an answer back: its edge is drawn
+ * twice, so the two are told apart without their colours. */
+[data-act="reject"] {
+  --c-act: var(--c-act-reject);
+  --c-act-edge: inset 2px 0 0 var(--c-act), inset 4px 0 0 var(--c-panel),
+                inset 6px 0 0 var(--c-act);
 }
 .c-act {
   color: var(--c-act);
@@ -2320,7 +2343,7 @@ th[aria-sort="descending"] .c-th-sort { color: var(--c-text); }
   white-space: nowrap;
 }
 .c-app .c-act-bar, .c-app tr.c-act-bar > td:first-child {
-  box-shadow: inset 3px 0 0 var(--c-act);
+  box-shadow: var(--c-act-edge, inset 3px 0 0 var(--c-act));
 }
 .c-app tr.c-act-bar { box-shadow: none; }
 
@@ -2381,7 +2404,7 @@ th[aria-sort="descending"] .c-th-sort { color: var(--c-text); }
 .c-rule {
   border-bottom: 1px solid var(--c-row);
   background: var(--c-panel);
-  box-shadow: inset 3px 0 0 var(--c-act);
+  box-shadow: var(--c-act-edge);
   cursor: pointer;
 }
 .c-rule:hover { background: var(--c-hover); }
@@ -2389,7 +2412,7 @@ th[aria-sort="descending"] .c-th-sort { color: var(--c-text); }
  * action's. */
 .c-rule[aria-selected="true"], .c-rule[aria-selected="true"]:hover {
   background: var(--c-sel);
-  box-shadow: inset 3px 0 0 var(--c-act),
+  box-shadow: var(--c-act-edge),
               inset 0 0 0 1px var(--c-border-strong);
 }
 .c-rule[data-moved="true"], .c-rule[data-moved="true"] td {
@@ -2488,11 +2511,11 @@ th[aria-sort="descending"] .c-th-sort { color: var(--c-text); }
     padding: 4px 6px 8px 12px;
     border: 1px solid var(--c-border);
     border-radius: var(--c-r);
-    box-shadow: inset 3px 0 0 var(--c-act);
+    box-shadow: var(--c-act-edge);
   }
   .c-rules .c-rule[aria-selected="true"] {
     border-color: var(--c-border-strong);
-    box-shadow: inset 3px 0 0 var(--c-act);
+    box-shadow: var(--c-act-edge);
   }
   .c-rules .c-rule td { padding: 2px 4px; }
   .c-rules .c-rule .c-rule-grip, .c-rules .c-rule .c-rule-proto,

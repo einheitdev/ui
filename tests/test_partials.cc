@@ -201,7 +201,8 @@ TEST(ConsoleAssets, EveryPaletteNamesEveryColourAndBothActionColours) {
         "--c-pending-bg:", "--c-shadow:",
         // An action's colour is said where the palette is, or a part
         // of the page in another palette would inherit the page's.
-        "--c-act-allow:", "--c-act-drop:", "--c-act-other:"}) {
+        "--c-act-allow:", "--c-act-drop:", "--c-act-reject:",
+        "--c-act-other:", "--c-head:"}) {
     EXPECT_NE(dark.find(token), std::string::npos) << "dark " << token;
     EXPECT_NE(light.find(token), std::string::npos) << "light " << token;
   }
@@ -257,6 +258,31 @@ TEST(ConsoleAssets, AColumnHeadingCanBeReadOnAPanelInEveryPalette) {
     EXPECT_NE(block.find("color: var(--c-head);"), std::string::npos)
         << rule;
   }
+}
+
+TEST(ConsoleAssets, ARejectIsDrawnBesideADropAndNotAsOne) {
+  const auto css = ReadAsset("console/console.css");
+  // Its own colour in every palette, and never drop's.
+  for (const char *line :
+       {"  --c-act-reject: #ff9e64;", "  --c-act-reject: #ad4a12;",
+        "  --c-act-reject: #ffb27d;",
+        ".e-tok-reject { color: var(--c-act-reject); font-weight: 600; }",
+        "[data-act=\"drop\"], [data-act=\"default\"] "
+        "{ --c-act: var(--c-act-drop); }",
+        ".c-code-line[data-mark=\"reject\"] {"}) {
+    EXPECT_NE(css.find(line), std::string::npos) << line;
+  }
+  // And its own edge, which every row that shows an action draws.
+  const auto at = css.find("[data-act=\"reject\"] {");
+  ASSERT_NE(at, std::string::npos);
+  const auto block = css.substr(at, css.find("\n}", at) - at);
+  EXPECT_NE(block.find("--c-act: var(--c-act-reject);"), std::string::npos);
+  EXPECT_NE(block.find("--c-act-edge: inset 2px 0 0 var(--c-act), "
+                       "inset 4px 0 0 var(--c-panel),"),
+            std::string::npos);
+  EXPECT_EQ(css.find("box-shadow: inset 3px 0 0 var(--c-act);"),
+            std::string::npos)
+      << "an edge drawn without --c-act-edge shows a reject as a drop";
 }
 
 TEST(ConsoleAssets, TheScriptKeepsTheContractThePagesUse) {
