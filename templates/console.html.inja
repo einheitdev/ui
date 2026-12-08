@@ -27,7 +27,8 @@
                     <html> by the server, so the page is drawn the
                     right way the first time; `json` is the whole set
                     for scripts (console.js reads it as Console.prefs:
-                    theme, density, time {style, zone}, save_url,
+                    theme, density, time {style, zone}, numbers
+                    {style, group, bytes} (numbers.js), save_url,
                     fresh (true while nothing is kept for this user)
                     and whatever else the product put in). Without it the
                     theme is the browser's own, as before.
@@ -89,6 +90,7 @@
   <script src="/assets/htmx.min.js" defer></script>
   <script src="/assets/htmx-ext-ws.js" defer></script>
 {% endif %}
+  <script src="/assets/console/numbers.js" defer></script>
   <script src="/assets/console/console.js" defer></script>
   <script src="/assets/console/widgets.js" defer></script>
   <script src="/assets/console/select.js" defer></script>

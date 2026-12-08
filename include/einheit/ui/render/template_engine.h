@@ -2,8 +2,9 @@
 /// @brief Inja template wrapper. Adapters and core code render HTML
 /// fragments by name through a shared engine that handles search
 /// paths, hot reload (debug), and a small library of registered
-/// callbacks (theme variables, semantic class names, time
-/// formatting).
+/// callbacks: `num(v[, kind])`, `numexact(v[, kind])` and `numtext(v)`
+/// write a number in the format of the request being rendered
+/// (einheit/ui/numbers.h).
 ///
 /// Templates live on disk under a templates root; both the framework
 /// shipped partials and per-adapter templates resolve against the

@@ -536,7 +536,12 @@
 
   Rows.prototype.keyOf = function (it) {
     var cell = it.cells ? it.cells[this.sort.col] : null;
-    var text = cell ? (cell.dataset.sortValue || cell.textContent.trim())
+    // A number the console wrote ([data-n]) sorts by its value, not by
+    // its text: 18.7k after 999, and 100.000 as a hundred thousand.
+    var num = cell && !cell.dataset.sortValue
+        ? cell.querySelector('[data-n]') : null;
+    var text = cell ? (cell.dataset.sortValue ||
+                       (num ? num.dataset.n : cell.textContent.trim()))
                     : '';
     return this.sort.kind === 'num' ? numberOf(text) : text;
   };

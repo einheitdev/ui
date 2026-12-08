@@ -1,0 +1,941 @@
+{
+ "format": [
+  {
+   "value": "0",
+   "kind": "count",
+   "out": "0",
+   "exact": "0"
+  },
+  {
+   "value": "7",
+   "kind": "count",
+   "out": "7"
+  },
+  {
+   "value": "999",
+   "kind": "count",
+   "out": "999"
+  },
+  {
+   "value": "1000",
+   "kind": "count",
+   "out": "1,000"
+  },
+  {
+   "value": "18691",
+   "kind": "count",
+   "out": "18,691",
+   "exact": "18,691"
+  },
+  {
+   "value": "100000",
+   "kind": "count",
+   "out": "100,000"
+  },
+  {
+   "value": "100000",
+   "kind": "count",
+   "out": "100.000",
+   "fmt": {
+    "group": "."
+   }
+  },
+  {
+   "value": "100000",
+   "kind": "count",
+   "out": "100 000",
+   "fmt": {
+    "group": " "
+   }
+  },
+  {
+   "value": "100000",
+   "kind": "count",
+   "out": "100000",
+   "fmt": {
+    "group": ""
+   }
+  },
+  {
+   "value": "100000",
+   "kind": "count",
+   "out": "100’000",
+   "fmt": {
+    "group": "’"
+   }
+  },
+  {
+   "value": "-1234",
+   "kind": "count",
+   "out": "-1,234",
+   "exact": "-1,234"
+  },
+  {
+   "value": "18446744073709551615",
+   "kind": "count",
+   "out": "18,446,744,073,709,551,615"
+  },
+  {
+   "value": "12.6",
+   "kind": "count",
+   "out": "13",
+   "exact": "12.6"
+  },
+  {
+   "value": "0.004",
+   "kind": "count",
+   "out": "0",
+   "exact": "0"
+  },
+  {
+   "value": "0",
+   "kind": "count",
+   "out": "0",
+   "exact": "0",
+   "fmt": {
+    "style": "compact"
+   }
+  },
+  {
+   "value": "999",
+   "kind": "count",
+   "out": "999",
+   "fmt": {
+    "style": "compact"
+   }
+  },
+  {
+   "value": "1000",
+   "kind": "count",
+   "out": "1.0k",
+   "exact": "1,000",
+   "fmt": {
+    "style": "compact"
+   }
+  },
+  {
+   "value": "1049",
+   "kind": "count",
+   "out": "1.0k",
+   "fmt": {
+    "style": "compact"
+   }
+  },
+  {
+   "value": "1050",
+   "kind": "count",
+   "out": "1.1k",
+   "fmt": {
+    "style": "compact"
+   }
+  },
+  {
+   "value": "18691",
+   "kind": "count",
+   "out": "18.7k",
+   "exact": "18,691",
+   "fmt": {
+    "style": "compact"
+   }
+  },
+  {
+   "value": "100000",
+   "kind": "count",
+   "out": "100.0k",
+   "exact": "100,000",
+   "fmt": {
+    "style": "compact"
+   }
+  },
+  {
+   "value": "999949",
+   "kind": "count",
+   "out": "999.9k",
+   "fmt": {
+    "style": "compact"
+   }
+  },
+  {
+   "value": "999950",
+   "kind": "count",
+   "out": "1.0M",
+   "exact": "999,950",
+   "fmt": {
+    "style": "compact"
+   }
+  },
+  {
+   "value": "1234567",
+   "kind": "count",
+   "out": "1.2M",
+   "fmt": {
+    "style": "compact"
+   }
+  },
+  {
+   "value": "1234567",
+   "kind": "count",
+   "out": "1,2M",
+   "exact": "1.234.567",
+   "fmt": {
+    "style": "compact",
+    "group": "."
+   }
+  },
+  {
+   "value": "1234567",
+   "kind": "count",
+   "out": "1.2M",
+   "exact": "1 234 567",
+   "fmt": {
+    "style": "compact",
+    "group": " "
+   }
+  },
+  {
+   "value": "3400000000",
+   "kind": "count",
+   "out": "3.4G",
+   "fmt": {
+    "style": "compact"
+   }
+  },
+  {
+   "value": "999999999999",
+   "kind": "count",
+   "out": "1.0T",
+   "fmt": {
+    "style": "compact"
+   }
+  },
+  {
+   "value": "-1500",
+   "kind": "count",
+   "out": "-1.5k",
+   "exact": "-1,500",
+   "fmt": {
+    "style": "compact"
+   }
+  },
+  {
+   "value": "18446744073709551615",
+   "kind": "count",
+   "out": "18.4E",
+   "fmt": {
+    "style": "compact"
+   }
+  },
+  {
+   "value": "999.6",
+   "kind": "count",
+   "out": "1.0k",
+   "fmt": {
+    "style": "compact"
+   }
+  },
+  {
+   "value": "0",
+   "kind": "rate",
+   "out": "0/s",
+   "exact": "0/s"
+  },
+  {
+   "value": "7.083",
+   "kind": "rate",
+   "out": "7.1/s",
+   "exact": "7.08/s"
+  },
+  {
+   "value": "7.083",
+   "kind": "rate",
+   "out": "7,1/s",
+   "exact": "7,08/s",
+   "fmt": {
+    "group": "."
+   }
+  },
+  {
+   "value": "0.04",
+   "kind": "rate",
+   "out": "0.0/s",
+   "exact": "0.04/s"
+  },
+  {
+   "value": "9.94",
+   "kind": "rate",
+   "out": "9.9/s"
+  },
+  {
+   "value": "9.95",
+   "kind": "rate",
+   "out": "10/s"
+  },
+  {
+   "value": "12.5",
+   "kind": "rate",
+   "out": "13/s",
+   "exact": "12.5/s"
+  },
+  {
+   "value": "1432.7",
+   "kind": "rate",
+   "out": "1,433/s",
+   "exact": "1,432.7/s"
+  },
+  {
+   "value": "1432.7",
+   "kind": "rate",
+   "out": "1.4k/s",
+   "exact": "1,432.7/s",
+   "fmt": {
+    "style": "compact"
+   }
+  },
+  {
+   "value": "999.5",
+   "kind": "rate",
+   "out": "1.0k/s",
+   "fmt": {
+    "style": "compact"
+   }
+  },
+  {
+   "value": "999.4",
+   "kind": "rate",
+   "out": "999/s",
+   "fmt": {
+    "style": "compact"
+   }
+  },
+  {
+   "value": "-2.5",
+   "kind": "rate",
+   "out": "-2.5/s",
+   "exact": "-2.5/s"
+  },
+  {
+   "value": "250000",
+   "kind": "rate",
+   "out": "250,000/s"
+  },
+  {
+   "value": "250000",
+   "kind": "rate",
+   "out": "250.0k/s",
+   "fmt": {
+    "style": "compact"
+   }
+  },
+  {
+   "value": "7.083",
+   "kind": "persec",
+   "out": "7.1",
+   "exact": "7.08"
+  },
+  {
+   "value": "1432.7",
+   "kind": "persec",
+   "out": "1,433",
+   "exact": "1,432.7"
+  },
+  {
+   "value": "1432.7",
+   "kind": "persec",
+   "out": "1.4k",
+   "fmt": {
+    "style": "compact"
+   }
+  },
+  {
+   "value": "0",
+   "kind": "persec",
+   "out": "0"
+  },
+  {
+   "value": "0",
+   "kind": "bytes",
+   "out": "0 B",
+   "exact": "0 B"
+  },
+  {
+   "value": "1023",
+   "kind": "bytes",
+   "out": "1023 B"
+  },
+  {
+   "value": "1024",
+   "kind": "bytes",
+   "out": "1.0 KiB",
+   "exact": "1,024 B"
+  },
+  {
+   "value": "1024",
+   "kind": "bytes",
+   "out": "1.0 kB",
+   "fmt": {
+    "bytes": "decimal"
+   }
+  },
+  {
+   "value": "1536",
+   "kind": "bytes",
+   "out": "1.5 KiB",
+   "fmt": {
+    "style": "compact"
+   }
+  },
+  {
+   "value": "65536",
+   "kind": "bytes",
+   "out": "64.0 KiB"
+  },
+  {
+   "value": "65536",
+   "kind": "bytes",
+   "out": "65.5 kB",
+   "fmt": {
+    "bytes": "decimal"
+   }
+  },
+  {
+   "value": "1048575",
+   "kind": "bytes",
+   "out": "1.0 MiB"
+  },
+  {
+   "value": "999",
+   "kind": "bytes",
+   "out": "999 B",
+   "fmt": {
+    "bytes": "decimal"
+   }
+  },
+  {
+   "value": "1000",
+   "kind": "bytes",
+   "out": "1.0 kB",
+   "fmt": {
+    "bytes": "decimal"
+   }
+  },
+  {
+   "value": "12902400",
+   "kind": "bytes",
+   "out": "12.3 MiB",
+   "exact": "12,902,400 B"
+  },
+  {
+   "value": "12902400",
+   "kind": "bytes",
+   "out": "12,3 MiB",
+   "exact": "12.902.400 B",
+   "fmt": {
+    "group": "."
+   }
+  },
+  {
+   "value": "4294967296",
+   "kind": "bytes",
+   "out": "4.0 GiB",
+   "fmt": {
+    "style": "compact"
+   }
+  },
+  {
+   "value": "4294967296",
+   "kind": "bytes",
+   "out": "4.3 GB",
+   "fmt": {
+    "style": "compact",
+    "bytes": "decimal"
+   }
+  },
+  {
+   "value": "512",
+   "kind": "bits",
+   "out": "512 b/s",
+   "exact": "512 b/s"
+  },
+  {
+   "value": "1500",
+   "kind": "bits",
+   "out": "1.5 kb/s"
+  },
+  {
+   "value": "12345",
+   "kind": "bits",
+   "out": "12 kb/s"
+  },
+  {
+   "value": "999600",
+   "kind": "bits",
+   "out": "1.0 Mb/s"
+  },
+  {
+   "value": "123456789",
+   "kind": "bits",
+   "out": "123 Mb/s",
+   "exact": "123,456,789 b/s"
+  },
+  {
+   "value": "2500000000",
+   "kind": "bits",
+   "out": "2.5 Gb/s"
+  },
+  {
+   "value": "",
+   "kind": "count",
+   "out": "",
+   "exact": ""
+  },
+  {
+   "value": "n/a",
+   "kind": "count",
+   "out": "n/a",
+   "exact": "n/a"
+  },
+  {
+   "value": "1e5",
+   "kind": "count",
+   "out": "1e5"
+  },
+  {
+   "value": "12.",
+   "kind": "count",
+   "out": "12."
+  }
+ ],
+ "parse": [
+  {
+   "typed": "100000",
+   "units": "",
+   "out": "100000"
+  },
+  {
+   "typed": "100,000",
+   "units": "",
+   "out": null
+  },
+  {
+   "typed": "100 000",
+   "units": "",
+   "out": null
+  },
+  {
+   "typed": "1k",
+   "units": "",
+   "out": null
+  },
+  {
+   "typed": "0",
+   "units": "",
+   "out": "0"
+  },
+  {
+   "typed": "007",
+   "units": "",
+   "out": "7"
+  },
+  {
+   "typed": " 42 ",
+   "units": "",
+   "out": "42"
+  },
+  {
+   "typed": "100,000",
+   "units": "group",
+   "out": "100000"
+  },
+  {
+   "typed": "100.000",
+   "units": "group",
+   "out": "100000"
+  },
+  {
+   "typed": "100 000",
+   "units": "group",
+   "out": "100000"
+  },
+  {
+   "typed": "100 000",
+   "units": "group",
+   "out": "100000"
+  },
+  {
+   "typed": "100 000",
+   "units": "group",
+   "out": "100000"
+  },
+  {
+   "typed": "100’000",
+   "units": "group",
+   "out": "100000"
+  },
+  {
+   "typed": "1_000_000",
+   "units": "group",
+   "out": "1000000"
+  },
+  {
+   "typed": " 86,400 ",
+   "units": "group",
+   "out": "86400"
+  },
+  {
+   "typed": "12345",
+   "units": "group",
+   "out": "12345"
+  },
+  {
+   "typed": "1,000.000",
+   "units": "group",
+   "out": null
+  },
+  {
+   "typed": "1.5",
+   "units": "group",
+   "out": null
+  },
+  {
+   "typed": "1.5k",
+   "units": "group",
+   "out": null
+  },
+  {
+   "typed": "1,00",
+   "units": "group",
+   "out": null
+  },
+  {
+   "typed": "1,000 000",
+   "units": "group",
+   "out": null
+  },
+  {
+   "typed": "1000,000",
+   "units": "group",
+   "out": null
+  },
+  {
+   "typed": ",100",
+   "units": "group",
+   "out": null
+  },
+  {
+   "typed": "100,",
+   "units": "group",
+   "out": null
+  },
+  {
+   "typed": "100k",
+   "units": "si",
+   "out": "100000"
+  },
+  {
+   "typed": "100K",
+   "units": "si",
+   "out": "100000"
+  },
+  {
+   "typed": "1.5M",
+   "units": "si",
+   "out": "1500000"
+  },
+  {
+   "typed": "1.5m",
+   "units": "si",
+   "out": "1500000"
+  },
+  {
+   "typed": "2G",
+   "units": "si",
+   "out": "2000000000"
+  },
+  {
+   "typed": "3T",
+   "units": "si",
+   "out": "3000000000000"
+  },
+  {
+   "typed": "1.5 k",
+   "units": "si",
+   "out": "1500"
+  },
+  {
+   "typed": "1,5M",
+   "units": "si",
+   "out": "1500000",
+   "fmt": {
+    "group": "."
+   }
+  },
+  {
+   "typed": "1,5M",
+   "units": "si",
+   "out": "1500000"
+  },
+  {
+   "typed": "1.500k",
+   "units": "si",
+   "out": "1500"
+  },
+  {
+   "typed": "1.500k",
+   "units": "si",
+   "out": "1500000",
+   "fmt": {
+    "group": "."
+   }
+  },
+  {
+   "typed": "1,500k",
+   "units": "si",
+   "out": "1500000"
+  },
+  {
+   "typed": "1,500k",
+   "units": "si",
+   "out": "1500",
+   "fmt": {
+    "group": "."
+   }
+  },
+  {
+   "typed": "1.500k",
+   "units": "si",
+   "out": "1500",
+   "fmt": {
+    "group": " "
+   }
+  },
+  {
+   "typed": "1,234.5k",
+   "units": "si",
+   "out": "1234500"
+  },
+  {
+   "typed": "1.234,5k",
+   "units": "si",
+   "out": "1234500"
+  },
+  {
+   "typed": "100.000",
+   "units": "si",
+   "out": "100000"
+  },
+  {
+   "typed": "100,000",
+   "units": "si",
+   "out": "100000",
+   "fmt": {
+    "group": "."
+   }
+  },
+  {
+   "typed": "1.2345k",
+   "units": "si",
+   "out": null
+  },
+  {
+   "typed": "1.5",
+   "units": "si",
+   "out": null
+  },
+  {
+   "typed": "k",
+   "units": "si",
+   "out": null
+  },
+  {
+   "typed": "10x",
+   "units": "si",
+   "out": null
+  },
+  {
+   "typed": "1.5kk",
+   "units": "si",
+   "out": null
+  },
+  {
+   "typed": "9.3E",
+   "units": "si",
+   "out": null
+  },
+  {
+   "typed": "-5",
+   "units": "si",
+   "out": null
+  },
+  {
+   "typed": "9223372036854775807",
+   "units": "si",
+   "out": "9223372036854775807"
+  },
+  {
+   "typed": "9223372036854775808",
+   "units": "si",
+   "out": null
+  },
+  {
+   "typed": "10000000T",
+   "units": "si",
+   "out": null
+  },
+  {
+   "typed": "64KiB",
+   "units": "bytes",
+   "out": "65536"
+  },
+  {
+   "typed": "64kib",
+   "units": "bytes",
+   "out": "65536"
+  },
+  {
+   "typed": "64kB",
+   "units": "bytes",
+   "out": "64000"
+  },
+  {
+   "typed": "64 KiB",
+   "units": "bytes",
+   "out": "65536"
+  },
+  {
+   "typed": "64k",
+   "units": "bytes",
+   "out": "65536"
+  },
+  {
+   "typed": "64k",
+   "units": "bytes",
+   "out": "64000",
+   "fmt": {
+    "bytes": "decimal"
+   }
+  },
+  {
+   "typed": "1.5MiB",
+   "units": "bytes",
+   "out": "1572864"
+  },
+  {
+   "typed": "1.5GB",
+   "units": "bytes",
+   "out": "1500000000"
+  },
+  {
+   "typed": "512B",
+   "units": "bytes",
+   "out": "512"
+  },
+  {
+   "typed": "512",
+   "units": "bytes",
+   "out": "512"
+  },
+  {
+   "typed": "0.5KiB",
+   "units": "bytes",
+   "out": "512"
+  },
+  {
+   "typed": "0.3KiB",
+   "units": "bytes",
+   "out": null
+  },
+  {
+   "typed": "100.000",
+   "units": "bytes",
+   "out": "100000"
+  },
+  {
+   "typed": "64KB",
+   "units": "si",
+   "out": null
+  },
+  {
+   "typed": "64KiB",
+   "units": "si",
+   "out": null
+  }
+ ],
+ "languages": [
+  {
+   "accept": "de-DE,de;q=0.9,en;q=0.8",
+   "group": "."
+  },
+  {
+   "accept": "en-US,en;q=0.9",
+   "group": ","
+  },
+  {
+   "accept": "en-GB",
+   "group": ","
+  },
+  {
+   "accept": "fr-FR,fr;q=0.9",
+   "group": " "
+  },
+  {
+   "accept": "fr",
+   "group": " "
+  },
+  {
+   "accept": "de-CH",
+   "group": "’"
+  },
+  {
+   "accept": "de-AT",
+   "group": " "
+  },
+  {
+   "accept": "de_AT",
+   "group": " "
+  },
+  {
+   "accept": "pt-BR",
+   "group": "."
+  },
+  {
+   "accept": "pt-PT",
+   "group": " "
+  },
+  {
+   "accept": "es-MX",
+   "group": ","
+  },
+  {
+   "accept": "es-ES",
+   "group": "."
+  },
+  {
+   "accept": "sv-SE",
+   "group": " "
+  },
+  {
+   "accept": "zh-Hant-TW",
+   "group": ","
+  },
+  {
+   "accept": "ja",
+   "group": ","
+  },
+  {
+   "accept": "xx",
+   "group": ","
+  },
+  {
+   "accept": "",
+   "group": ","
+  },
+  {
+   "accept": "*",
+   "group": ","
+  },
+  {
+   "accept": " nl-NL ;q=1",
+   "group": "."
+  }
+ ]
+}

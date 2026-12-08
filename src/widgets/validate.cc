@@ -323,7 +323,8 @@ auto Find(std::string_view type) -> const Type * {
   return nullptr;
 }
 
-auto TidyOne(const Type &t, std::string_view raw) -> std::string {
+auto TidyOne(const Type &t, std::string_view raw, const FieldOptions &opts)
+    -> std::string {
   std::string v(Trim(raw));
   if (!t.keep_case && !t.whole) v = Lower(v);
   if (t.name == "mac") {
@@ -340,14 +341,12 @@ auto TidyOne(const Type &t, std::string_view raw) -> std::string {
       }
       return out;
     }
-  } else if (t.name == "int") {
-    std::string out;
-    for (std::size_t i = 0; i < v.size(); ++i) {
-      const bool sep = IsSpace(v[i]) || v[i] == '_' || v[i] == ',';
-      if (sep && i + 1 < v.size() && IsDigit(v[i + 1])) continue;
-      out.push_back(v[i]);
-    }
-    return out;
+  } else if (t.name == "int" && !opts.units.empty()) {
+    // 100,000, 1.5k or 64KiB is the integer it reads as; what reads as
+    // none stays as typed, to be refused in the person's own words.
+    const auto n = numbers::Parse(v, numbers::UnitsOf(opts.units),
+                                  opts.number_format);
+    if (n) return std::to_string(*n);
   } else if (t.name == "duration") {
     std::string out;
     for (const char c : v) {
@@ -506,11 +505,11 @@ auto Tidy(std::string_view type, std::string_view value,
     std::string out;
     for (const auto &piece : Pieces(value)) {
       if (!out.empty()) out += opts.list == "comma" ? ", " : " ";
-      out += TidyOne(*t, piece);
+      out += TidyOne(*t, piece, opts);
     }
     return out;
   }
-  return TidyOne(*t, value);
+  return TidyOne(*t, value, opts);
 }
 
 auto Validate(std::string_view type, std::string_view value,

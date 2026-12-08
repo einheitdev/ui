@@ -4,6 +4,7 @@ add_library(ui_render_obj OBJECT
   src/render/template_engine.cc
   src/render/theme.cc
   src/render/escape.cc
+  src/render/numbers.cc
 )
 
 target_include_directories(ui_render_obj
