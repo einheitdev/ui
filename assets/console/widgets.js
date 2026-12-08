@@ -45,7 +45,9 @@
 // carries aria-invalid="true" and names its refusal with
 // aria-describedby. `ConsoleWidgets.check(scope)` validates every field
 // of a scope and focuses the first refused one; console.js calls it
-// before a [data-post] is sent.
+// before a [data-post] is sent. `ConsoleWidgets.clear(scope)` takes the
+// refusals of a scope back; a dialog that closes and a form that is
+// reset have theirs taken back.
 //
 // tests/widget_vectors.json holds what each type takes and refuses. The
 // C++ mirror (einheit/ui/widgets/validate.h) is tested against it by
@@ -502,6 +504,13 @@
     return !first;
   }
 
+  // Take back every refusal of a scope: a sheet that is closed is
+  // opened again for another entry, and says nothing of the last one.
+  function clear(scope) {
+    var list = (scope || doc).querySelectorAll('[data-w]');
+    for (var i = 0; i < list.length; i++) show(list[i], '');
+  }
+
   function step(input, by) {
     var opts = optsOf(input);
     var lo = bound(opts, 'min', 0);
@@ -546,6 +555,12 @@
       }
       setTimeout(function () { judge(input); }, 0);
     });
+    // close and reset do not bubble from a dialog or a form: caught on
+    // the way down.
+    doc.addEventListener('close', function (e) {
+      if (e.target.tagName === 'DIALOG') clear(e.target);
+    }, true);
+    doc.addEventListener('reset', function (e) { clear(e.target); }, true);
     doc.addEventListener('keydown', function (e) {
       var input = e.target;
       if (!input.matches || !input.matches('input[data-w]')) return;
@@ -569,6 +584,7 @@
 
   api.attach = attach;
   api.check = check;
+  api.clear = clear;
   api.judge = judge;
   root.ConsoleWidgets = api;
   if (doc.readyState === 'loading') {
