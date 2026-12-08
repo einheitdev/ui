@@ -26,6 +26,10 @@ struct Entry {
 constexpr const char *kPem =
     "-----BEGIN CERTIFICATE-----\nMIIBszCCAVmgAwIBAgIUQ2x1\n"
     "-----END CERTIFICATE-----";
+constexpr const char *kSshKey =
+    "ssh-ed25519 "
+    "AAAAC3NzaC1lZDI1NTE5AAAAIBjrQ5i8vVJ9WTk2Z1M6o2P3kWbRy4kZ7KJ0yN7zN0pS "
+    "ana@laptop";
 
 const std::vector<Entry> &Entries() {
   static const std::vector<Entry> entries = {
@@ -63,6 +67,8 @@ const std::vector<Entry> &Entries() {
       {"comment", "Comment", "open ssh for the ops team", "two\tlines",
        "optional"},
       {"secret", "Password", "correct horse", ""},
+      {"ssh-pubkey", "SSH public key", kSshKey, "ssh-dss AAAAB3NzaC1kc3M= old",
+       "the line in the .pub file"},
   };
   return entries;
 }
@@ -101,7 +107,7 @@ auto GalleryData() -> nlohmann::json {
                        {"min", e.min},
                        {"max", e.max},
                        {"words", e.words},
-                       {"multiline", type == "pem"},
+                       {"multiline", type == "pem" || type == "ssh-pubkey"},
                        {"secret", type == "secret"},
                        {"states", states}});
   }

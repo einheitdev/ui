@@ -355,7 +355,185 @@
             ? 'A comment is one line of text' : '';
       },
     },
+    // OpenSSH public keys, one per line, as a .pub file holds them.
+    'ssh-pubkey': {
+      mode: 'text', example: 'ssh-ed25519 AAAA... name', keepCase: true,
+      whole: true,
+      tidy: function (v) { return sshTidy(v); },
+      check: function (v) { return sshCheck(v); },
+    },
   };
+
+  // ---- ssh-pubkey -----------------------------------------------------
+  //
+  // The type, the key in base64 and a comment, held to the key type's
+  // layout exactly. No options before the type (command=, from=), no
+  // certificates, no DSA, no RSA under 3072 bits; a private key pasted
+  // by mistake is named as one and never sent.
+
+  var SSH_TYPES = [
+    'ssh-ed25519', 'ecdsa-sha2-nistp256', 'ecdsa-sha2-nistp384',
+    'ecdsa-sha2-nistp521', 'ssh-rsa', 'sk-ssh-ed25519@openssh.com',
+    'sk-ecdsa-sha2-nistp256@openssh.com',
+  ];
+  var SSH_DAMAGED = 'The key\'s data is damaged: copy the whole line again';
+  var B64 =
+      'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+  function sshTidy(v) {
+    return v.split(/\r\n?|\n/).map(function (line) {
+      return line.replace(/[ \t\f\v]+/g, ' ').trim();
+    }).filter(function (line) { return line !== ''; }).join('\n');
+  }
+
+  // Strict base64 to an array of bytes, or null.
+  function b64bytes(s) {
+    if (s === '' || s.length % 4 !== 0) return null;
+    var out = [];
+    for (var i = 0; i < s.length; i += 4) {
+      var v = [], pad = 0;
+      for (var k = 0; k < 4; k++) {
+        var c = s.charAt(i + k);
+        if (c === '=') {
+          if (i + 4 !== s.length || k < 2) return null;
+          v.push(0);
+          pad++;
+        } else {
+          if (pad) return null;
+          var n = B64.indexOf(c);
+          if (n < 0) return null;
+          v.push(n);
+        }
+      }
+      var w = (v[0] << 18) | (v[1] << 12) | (v[2] << 6) | v[3];
+      out.push((w >> 16) & 0xff);
+      if (pad < 2) out.push((w >> 8) & 0xff);
+      if (pad < 1) out.push(w & 0xff);
+    }
+    return out;
+  }
+
+  // The SSH wire format's `string` at blob.at, or null.
+  function sshString(blob) {
+    var b = blob.bytes, at = blob.at;
+    if (b.length - at < 4) return null;
+    var len = ((b[at] << 24) >>> 0) + (b[at + 1] << 16) + (b[at + 2] << 8) +
+        b[at + 3];
+    if (len > b.length - at - 4) return null;
+    blob.at = at + 4 + len;
+    return b.slice(at + 4, at + 4 + len);
+  }
+
+  function asText(bytes) {
+    return bytes === null ? null : String.fromCharCode.apply(null, bytes);
+  }
+
+  function mpintBits(m) {
+    if (m === null || m.length === 0 || (m[0] & 0x80)) return -1;
+    var i = 0;
+    while (i < m.length && m[i] === 0) i++;
+    if (i === m.length) return -1;
+    var top = 0;
+    for (var c = m[i]; c; c >>= 1) top++;
+    return (m.length - i - 1) * 8 + top;
+  }
+
+  function sshBlob(type, bytes) {
+    var blob = { bytes: bytes, at: 0 };
+    if (asText(sshString(blob)) !== type) return SSH_DAMAGED;
+    var a, b, c;
+    if (type === 'ssh-ed25519') {
+      a = sshString(blob);
+      if (a === null || a.length !== 32) return SSH_DAMAGED;
+    } else if (type === 'sk-ssh-ed25519@openssh.com') {
+      a = sshString(blob);
+      if (a === null || a.length !== 32) return SSH_DAMAGED;
+      b = sshString(blob);
+      if (b === null || b.length === 0) return SSH_DAMAGED;
+    } else if (type.indexOf('ecdsa-sha2-') === 0 ||
+               type === 'sk-ecdsa-sha2-nistp256@openssh.com') {
+      var sk = type.indexOf('sk-') === 0;
+      var curve = sk ? 'nistp256' : type.substring(11);
+      var point = curve === 'nistp256' ? 65 : curve === 'nistp384' ? 97 : 133;
+      if (asText(sshString(blob)) !== curve) return SSH_DAMAGED;
+      b = sshString(blob);
+      if (b === null || b.length !== point || b[0] !== 4) return SSH_DAMAGED;
+      if (sk) {
+        c = sshString(blob);
+        if (c === null || c.length === 0) return SSH_DAMAGED;
+      }
+    } else if (type === 'ssh-rsa') {
+      a = sshString(blob);
+      b = sshString(blob);
+      if (a === null || b === null) return SSH_DAMAGED;
+      var bits = mpintBits(b);
+      if (mpintBits(a) < 0 || bits < 0) return SSH_DAMAGED;
+      if (bits < 3072) {
+        return 'This RSA key has ' + bits + ' bits: 3072 or more are taken';
+      }
+      if (bits > 16384) {
+        return 'This RSA key has ' + bits + ' bits: at most 16384 are taken';
+      }
+    }
+    return blob.at === bytes.length ? '' : SSH_DAMAGED;
+  }
+
+  function sshLine(line) {
+    if (line.length > 16384) return SSH_DAMAGED;
+    var words = line.split(' ');
+    var type = words[0];
+    if (SSH_TYPES.indexOf(type) < 0) {
+      if (type.indexOf('-cert-v01@openssh.com') >= 0) {
+        return 'A certificate is not taken: paste the plain public key';
+      }
+      for (var i = 1; i < words.length; i++) {
+        if (SSH_TYPES.indexOf(words[i]) >= 0) {
+          return 'Options before the key, like command= or from=, are ' +
+              'not taken: paste the key alone, starting with its type';
+        }
+      }
+      if (/^(ssh-|ecdsa-|sk-)|@openssh\.com/.test(type) &&
+          type.indexOf('=') < 0) {
+        return type + ' keys are not taken: use ed25519, ECDSA, RSA of ' +
+            '3072 bits or more, or a security key';
+      }
+      return 'This is not an SSH public key: a line like ssh-ed25519 ' +
+          'AAAA... name';
+    }
+    if (words.length < 2) return SSH_DAMAGED;
+    var bytes = b64bytes(words[1]);
+    if (bytes === null) return SSH_DAMAGED;
+    var why = sshBlob(type, bytes);
+    if (why) return why;
+    var comment = words.slice(2).join(' ');
+    if (/[\x00-\x1f\x7f]/.test(comment)) {
+      return 'The comment after the key is one line of text';
+    }
+    if (comment.length > 256) {
+      return 'The comment after the key is longer than 256 characters';
+    }
+    return '';
+  }
+
+  function sshCheck(v) {
+    if (v.indexOf('PRIVATE KEY-----') >= 0 ||
+        v.indexOf('PuTTY-User-Key-File') >= 0) {
+      return 'This is a private key: paste the public key instead, the ' +
+          'line in the .pub file. A private key is never kept';
+    }
+    if (v.indexOf('BEGIN SSH2 PUBLIC KEY') >= 0) {
+      return 'This is an SSH2 key file: convert it with ssh-keygen -i -f ' +
+          '<file> and paste the line that prints';
+    }
+    var lines = v.split('\n').filter(function (l) { return l !== ''; });
+    if (lines.length > 20) return 'At most 20 keys at once';
+    for (var i = 0; i < lines.length; i++) {
+      var why = sshLine(lines[i]);
+      if (!why) continue;
+      return lines.length > 1 ? 'Line ' + (i + 1) + ': ' + why : why;
+    }
+    return '';
+  }
 
   // ---- one value, or a list of them -----------------------------------
 

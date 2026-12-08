@@ -858,5 +858,230 @@
   "type": "label",
   "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   "ok": false
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test",
+  "ok": true
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQCy4MxDYwO0qTMoSnzG1qrO8N9CXEHy0RXGQSQHCrJbCamMolb8+1aTyfhMhv1UbQLYgDccF+0Dn9KD+xvJb5fwnNvawIvAYeYOgJ6y8BCgAhHQqdkBfRKGjGLr0a7w9OhZx0pjLj+Tw/XzSkDs1qsPqB1oZGspVn21kG9IsKELlXYrQ7KfsxbCKmSctuYElh13rS6gkdfx369uItaTJs2rCB4zbPNAp7N/LbBVcyx2SHRSo1OaJU4y/5mOQ7ByLCzqJowJpVWSIpfy5y0o2KxaJ76ld/e427TOouA/w9qmWSoFbC2lfBqPDI39PZZLSU0PKWKSOxLEErG3OBMrrk/zfxfgER1v9p+M6G6QSP9+l2muQpWktPq+rDrEo0Ckt53RHkDaUEK9BVpljJgOlgL7Ejioz0xPNCUhgR2yrz9gXjA46y8ARzhvPpEBdWJrUm/BRgFOrhDiW3qchNbdJT6aPCJwihlwWtSirdYTE+ndUiI6U3fWFlBvPtPjxebzsmM= vec-rsa3072@test",
+  "ok": true
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQCnKLAs/GRQ/x8W3Px7t5XKtzSFn5cgXzho2KKBF2FwI9UuUqjztdtS9DO9A01VNab1sYYxPrVfdPUFRYrf/e5IZfVR84wkJrvYAGOvP7LYRPY0Gi+nE9g/0HeOEwWBAth/C6knQGNgiBqBH60tTQyJHwCTQdjR7d/RFH/KM65ZN8QTEmcShMpJeSYIdyHqnFFg6SNjgwLeTpSzatRx9WLXyy/2C1QMMBC6vFn5NuI/CXyPdU7KX12uILfRsj4Zusxh3Hrcv1w09nk49BRWRB5krUHNMjVI3O7Qgev/Z2pgDplgeO4Q01mLnSJ0JWvufWTmVex56xcG7JTge39yzGjPGGSfWL0AuUPQidkw+G5YTUNa2U86pY2U7qtugNKNEm7bYtVP6GaNmT4ErFIZht+v2+a0JR0T5VzkV+dB+cINkOVVczBOfk4ioKZTwuH3gPj0meAobj3cbXnKEI5IBModMLMopGMBgxvLOzXvskmQbFjgqOLMYEhI2HKOlxphIq5P+wtvpXXcMbQZQjUcSifrH9CessmvvJ9nCqBcdEa2Q664BYQgpHZLanx5ASZ90qwTZWIqNPJRpFvDoJyLACb5Ieiw18sYiRwqNEnFPCHYZxXjOWY1h4/5jj7X+t+La9XwWC4/b5dVh64NaKDvMoAvxE8zmwatyvbe2DlmvIZYaw== vec-rsa4096@test",
+  "ok": true
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBFDv7g4mO2LE1vB0suSaCkTHdOOC/O57QV6fJx79pfOWhHmmg9g78+3Yqjf5sghLzfnmpg99Qb/9KujbOQnMyi8= vec-ecdsa256@test",
+  "ok": true
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "ecdsa-sha2-nistp384 AAAAE2VjZHNhLXNoYTItbmlzdHAzODQAAAAIbmlzdHAzODQAAABhBDC6o6sQzhhh3fnsRXjOCvOjn5QXp8xskOsEenhlQr4wMZ2C54b+6c5VxBb7FYOsvVSCWchWg4fiu1oTmA4CoMb0ROnZ+8bDjoUJsIEaiDGi8Rxc2ajMg4Gd9pCeHNiD8A== vec-ecdsa384@test",
+  "ok": true
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "ecdsa-sha2-nistp521 AAAAE2VjZHNhLXNoYTItbmlzdHA1MjEAAAAIbmlzdHA1MjEAAACFBAGXwPVin12v6N5PS6SnY1q0IioWoaAFjoi2A4ib0JZtqrM6JhQh+sXSY8apfjlGhdrwRBIAMJec9A0dnoch07c0ggCIMTspz6PZhh384EN/e/9h9qcWSeUu1D6W4eVLcVzxWckxdRdUzyNCebDneJ2YfZ8oM1LoVrF3ylHaXJit0r7OqA== vec-ecdsa521@test",
+  "ok": true
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/AAAABHNzaDo= yubi@desk",
+  "ok": true
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBFDv7g4mO2LE1vB0suSaCkTHdOOC/O57QV6fJx79pfOWhHmmg9g78+3Yqjf5sghLzfnmpg99Qb/9KujbOQnMyi8AAAAEc3NoOg== yubi@desk",
+  "ok": true
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/",
+  "ok": true
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "  ssh-ed25519\tAAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test  \r\n\r\necdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBFDv7g4mO2LE1vB0suSaCkTHdOOC/O57QV6fJx79pfOWhHmmg9g78+3Yqjf5sghLzfnmpg99Qb/9KujbOQnMyi8= vec-ecdsa256@test\n",
+  "ok": true,
+  "tidy": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\necdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBFDv7g4mO2LE1vB0suSaCkTHdOOC/O57QV6fJx79pfOWhHmmg9g78+3Yqjf5sghLzfnmpg99Qb/9KujbOQnMyi8= vec-ecdsa256@test"
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "",
+  "ok": true
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "",
+  "ok": false,
+  "why": "This field is needed",
+  "opts": {
+   "required": true
+  }
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQC6n9dz55YNlT5PtpjIOBt0ncdCRiU/i01z9uqjaY/7B5qHbHrz6hKFcRla2/DKToOKU/RNUl8tf6Wcs/x6CY9M/kZDg7LOlXW1BFqCi1EtVq+4ra+tcY+2kjBt7rPUdC9WBh6ggX7mFz94ebi7eWbI+DWbxUQB6nyymNVdggjSwVhn+K7oO0t0Ke4/jm3v6NJD/xSEQC0gIqna8PdGRbh5FyoBx/D2HHnD70ydblBBdXhmNxXzIsNYir8uIY5ypA+JMt/73o/OjnOhQzo5s+/ahxT2y0RGomQPvqJZl4U/O4vYAvm65rwZqSW2XzyfOxGYt35DCYqag2z3W68IO/8j vec-rsa2048@test",
+  "ok": false,
+  "why": "This RSA key has 2048 bits: 3072 or more are taken"
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "ssh-dss AAAAB3NzaC1kc3MAAAAUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQAAAAECAAAAAQM= x@y",
+  "ok": false,
+  "why": "ssh-dss keys are not taken: use ed25519, ECDSA, RSA of 3072 bits or more, or a security key"
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "ssh-ed25519-cert-v01@openssh.com AAAAIHNzaC1lZDI1NTE5LWNlcnQtdjAxQG9wZW5zc2guY29t x",
+  "ok": false,
+  "why": "A certificate is not taken: paste the plain public key"
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "command=\"/bin/sh -c id\" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test",
+  "ok": false,
+  "why": "Options before the key, like command= or from=, are not taken: paste the key alone, starting with its type"
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "from=\"10.0.0.0/8\",no-pty ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test",
+  "ok": false,
+  "why": "Options before the key, like command= or from=, are not taken: paste the key alone, starting with its type"
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "restrict ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test",
+  "ok": false,
+  "why": "Options before the key, like command= or from=, are not taken: paste the key alone, starting with its type"
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQ==\n-----END OPENSSH PRIVATE KEY-----",
+  "ok": false,
+  "why": "This is a private key: paste the public key instead, the line in the .pub file. A private key is never kept"
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "-----BEGIN RSA PRIVATE KEY-----\nMIIEow==\n-----END RSA PRIVATE KEY-----",
+  "ok": false,
+  "why": "This is a private key: paste the public key instead, the line in the .pub file. A private key is never kept"
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "PuTTY-User-Key-File-3: ssh-ed25519\nEncryption: none",
+  "ok": false,
+  "why": "This is a private key: paste the public key instead, the line in the .pub file. A private key is never kept"
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "---- BEGIN SSH2 PUBLIC KEY ----\nAAAAC3NzaC1lZDI1NTE5\n---- END SSH2 PUBLIC KEY ----",
+  "ok": false,
+  "why": "This is an SSH2 key file: convert it with ssh-keygen -i -f <file> and paste the line that prints"
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "hello world",
+  "ok": false,
+  "why": "This is not an SSH public key: a line like ssh-ed25519 AAAA... name"
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "AAAAC3NzaC1lZDI1NTE5AAAAIA== x",
+  "ok": false,
+  "why": "This is not an SSH public key: a line like ssh-ed25519 AAAA... name"
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "ssh-ed25519",
+  "ok": false,
+  "why": "The key's data is damaged: copy the whole line again"
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "ssh-ed25519 AAAA*BBB x",
+  "ok": false,
+  "why": "The key's data is damaged: copy the whole line again"
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI x",
+  "ok": false,
+  "why": "The key's data is damaged: copy the whole line again"
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "ssh-rsa AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test",
+  "ok": false,
+  "why": "The key's data is damaged: copy the whole line again"
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/AA== x@y",
+  "ok": false,
+  "why": "The key's data is damaged: copy the whole line again"
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAH14NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjE= x@y",
+  "ok": false,
+  "why": "The key's data is damaged: copy the whole line again"
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "ecdsa-sha2-nistp384 AAAAE2VjZHNhLXNoYTItbmlzdHAzODQAAAAIbmlzdHAyNTYAAABBBFDv7g4mO2LE1vB0suSaCkTHdOOC/O57QV6fJx79pfOWhHmmg9g78+3Yqjf5sghLzfnmpg99Qb/9KujbOQnMyi8= x@y",
+  "ok": false,
+  "why": "The key's data is damaged: copy the whole line again"
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ x@y",
+  "ok": false,
+  "why": "The key's data is damaged: copy the whole line again"
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test a\u0007b",
+  "ok": false,
+  "why": "The comment after the key is one line of text"
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "ok": false,
+  "why": "The comment after the key is longer than 256 characters"
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "ok": true
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQC6n9dz55YNlT5PtpjIOBt0ncdCRiU/i01z9uqjaY/7B5qHbHrz6hKFcRla2/DKToOKU/RNUl8tf6Wcs/x6CY9M/kZDg7LOlXW1BFqCi1EtVq+4ra+tcY+2kjBt7rPUdC9WBh6ggX7mFz94ebi7eWbI+DWbxUQB6nyymNVdggjSwVhn+K7oO0t0Ke4/jm3v6NJD/xSEQC0gIqna8PdGRbh5FyoBx/D2HHnD70ydblBBdXhmNxXzIsNYir8uIY5ypA+JMt/73o/OjnOhQzo5s+/ahxT2y0RGomQPvqJZl4U/O4vYAvm65rwZqSW2XzyfOxGYt35DCYqag2z3W68IO/8j vec-rsa2048@test",
+  "ok": false,
+  "why": "Line 2: This RSA key has 2048 bits: 3072 or more are taken"
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test",
+  "ok": false,
+  "why": "At most 20 keys at once"
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4NmmSRWKOMPUFYr+0zBoal5cLTcK95oqv6XglhJjF/ vec-ed25519@test",
+  "ok": true
+ },
+ {
+  "type": "ssh-pubkey",
+  "value": "ssh-ed25519 AAAA=AAA x",
+  "ok": false,
+  "why": "The key's data is damaged: copy the whole line again"
  }
 ]
