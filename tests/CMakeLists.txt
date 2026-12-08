@@ -250,6 +250,41 @@ gtest_discover_tests(test_redirect
   PROPERTIES TIMEOUT 60
 )
 
+# The number formatter and reader against the vectors numbers.js is
+# tested with, and the format a request is rendered in.
+add_executable(test_numbers test_numbers.cc)
+target_include_directories(test_numbers PRIVATE ${PROJECT_SOURCE_DIR})
+target_compile_definitions(test_numbers
+  PRIVATE
+    EINHEIT_UI_NUMBER_VECTORS="${PROJECT_SOURCE_DIR}/tests/number_vectors.json"
+    EINHEIT_UI_FRAMEWORK_TEMPLATES_DIR="${PROJECT_SOURCE_DIR}/templates"
+    EINHEIT_UI_FRAMEWORK_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets"
+)
+target_link_libraries(test_numbers
+  PRIVATE
+    einheit_ui
+    GTest::gtest
+    GTest::gtest_main
+)
+gtest_discover_tests(test_numbers
+  DISCOVERY_TIMEOUT 10
+  PROPERTIES TIMEOUT 30
+)
+
+# The browser's side of the same vectors: numbers.js and widgets.js
+# under node, where there is one. Without node it is skipped and says
+# so; the product's browser check runs widgets.js in a real browser.
+find_program(EINHEIT_UI_NODE NAMES node nodejs)
+if(EINHEIT_UI_NODE)
+  add_test(NAME JsVectors
+    COMMAND ${EINHEIT_UI_NODE}
+      ${PROJECT_SOURCE_DIR}/tests/js/test_vectors.js
+      ${PROJECT_SOURCE_DIR}/tests ${PROJECT_SOURCE_DIR}/assets)
+  set_tests_properties(JsVectors PROPERTIES TIMEOUT 30)
+else()
+  message(STATUS "node not found: the JsVectors test is not run")
+endif()
+
 # The typed fields' validators against the vectors the browser's are
 # tested with.
 add_executable(test_widgets test_widgets.cc)

@@ -21,6 +21,8 @@ struct Entry {
   const char *min = "";
   const char *max = "";
   const char *words = "";
+  // A number's data-w-units: group, si, bytes.
+  const char *units = "";
 };
 
 constexpr const char *kPem =
@@ -55,7 +57,11 @@ const std::vector<Entry> &Entries() {
       {"ident", "Name", "blocked", "wan-ssh"},
       {"label", "Device name", "bench-3", "bench.3"},
       {"int", "VLAN ID", "120", "4095", "1 to 4094", "", "1", "4094"},
-      {"int", "Timeout", "86400", "0", "seconds", "", "1", "2592000"},
+      {"int", "Timeout", "86400", "30k", "seconds", "", "1", "2592000", "",
+       "group"},
+      {"int", "Rate limit", "1.5k", "1.5x", "packets a second", "", "1", "",
+       "", "si"},
+      {"int", "Size", "64KiB", "64 XB", "bytes", "", "1", "", "", "bytes"},
       {"duration", "Lease time", "12h", "12x"},
       {"path", "File", "/etc/f/tables/blocked.txt", "tables/blocked"},
       {"pem", "Certificate", kPem, "not a certificate",
@@ -101,6 +107,7 @@ auto GalleryData() -> nlohmann::json {
                        {"min", e.min},
                        {"max", e.max},
                        {"words", e.words},
+                       {"units", e.units},
                        {"multiline", type == "pem"},
                        {"secret", type == "secret"},
                        {"states", states}});

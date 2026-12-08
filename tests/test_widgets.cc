@@ -43,6 +43,9 @@ auto OptionsOf(const nlohmann::json &v) -> FieldOptions {
   }
   o.msg = j.value("msg", "");
   o.required = j.value("required", false);
+  o.units = j.value("units", "");
+  o.number_format.group = j.value("group", ",");
+  o.number_format.bytes = j.value("bytes", "binary");
   return o;
 }
 
@@ -125,8 +128,11 @@ TEST(WidgetGallery, ShowsEveryTypeInEveryState) {
     o.list = w["list"].get<std::string>();
     if (!w["min"].get<std::string>().empty()) {
       o.min = std::stoll(w["min"].get<std::string>());
+    }
+    if (!w["max"].get<std::string>().empty()) {
       o.max = std::stoll(w["max"].get<std::string>());
     }
+    o.units = w["units"].get<std::string>();
     o.required = w["secret"].get<bool>();
     EXPECT_EQ(Validate(type, w["states"][1]["value"].get<std::string>(), o),
               "")
@@ -145,6 +151,8 @@ TEST(WidgetGallery, ShowsEveryTypeInEveryState) {
         " disabled>", " readonly>", "data-w-judge", "data-w-show=\"focus\"",
         "<textarea data-w=\"pem\"", "type=\"password\" data-w=\"secret\"",
         "data-w-list=\"comma\"", "data-w-min=\"1\" data-w-max=\"4094\"",
+        "data-w-units=\"si\"", "data-w-units=\"bytes\"",
+        "data-w-units=\"group\"",
         "class=\"c-file\" data-file"}) {
     EXPECT_NE(out->find(want), std::string::npos) << want;
   }

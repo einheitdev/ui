@@ -48,6 +48,15 @@
 //                            data-ts-form is `time`, `datetime` (the
 //                            default) or `date`. What the server wrote
 //                            inside stays when there is no script.
+//   [data-n]                 a number, as decimal text, written the way
+//                            the user reads numbers (numbers.js);
+//                            data-nk is its kind: count (the default),
+//                            rate, bytes, bits. Written again when it
+//                            arrives in a fragment and when the choice
+//                            changes; its exact value is in a tip
+//                            (hover, focus, or a long press) and is
+//                            what a copy of it gives; a table sorts it
+//                            by the number (select.js).
 //
 // What the signed-in user chose is in <meta name="einheit-prefs">, put
 // there by the product (see the layout's header), and is
@@ -149,6 +158,10 @@
       renderTimes(doc);
       return;
     }
+    if (key === 'num_style' || key === 'num_group' || key === 'num_bytes') {
+      setNumbers(key, value);
+      return;
+    }
     prefs[key] = value;
   }
 
@@ -177,6 +190,110 @@
     if (prefs && prefs.save_url) {
       postJson(prefs.save_url, { theme: next });
     }
+  }
+
+  // ---- numbers --------------------------------------------------------------
+
+  var Numbers = window.ConsoleNumbers;
+
+  function numberText(el) {
+    return Numbers.format(el.dataset.n, el.dataset.nk || 'count',
+                          Numbers.current());
+  }
+
+  function numberExact(el) {
+    return Numbers.exact(el.dataset.n, el.dataset.nk || 'count',
+                         Numbers.current());
+  }
+
+  // Write every number of a scope the way the user reads numbers. What
+  // the server wrote is already that (it renders with the same
+  // choices), unless the scope came from a fragment pushed to everyone.
+  function renderNumbers(scope) {
+    if (!Numbers) return;
+    var list = scope.matches && scope.matches('[data-n]') ? [scope]
+                                                           : [];
+    list = list.concat($$('[data-n]', scope));
+    list.forEach(function (el) {
+      // What is not a number stays as the server wrote it.
+      if (!Numbers.isNumber(el.dataset.n)) return;
+      var t = numberText(el);
+      if (el.textContent !== t) el.textContent = t;
+    });
+  }
+
+  // A choice of the Numbers preferences, on this page now: `numbers`
+  // in the preferences is {style, group (the separator), group_pref,
+  // browser_group, bytes}.
+  function setNumbers(key, value) {
+    var n = prefs.numbers = prefs.numbers || {};
+    if (key === 'num_style') n.style = value;
+    if (key === 'num_bytes') n.bytes = value;
+    if (key === 'num_group') {
+      n.group_pref = value;
+      n.group = Numbers.groupOf(value, n.browser_group || ',');
+    }
+    Numbers.setCurrent({ style: n.style, group: n.group, bytes: n.bytes });
+    renderNumbers(doc.body);
+    if (window.ConsoleWidgets && window.ConsoleWidgets.renumber) {
+      window.ConsoleWidgets.renumber(doc);
+    }
+    plots.forEach(function (p) { p.rebuild(); });
+  }
+
+  // Numbers that arrive later (a polled region, a fragment pushed over
+  // the socket) are written the user's way before they are painted: a
+  // mutation observer runs before the next frame.
+  function initNumbers() {
+    if (!Numbers) return;
+    renderNumbers(doc.body);
+    new MutationObserver(function (records) {
+      records.forEach(function (r) {
+        Array.prototype.forEach.call(r.addedNodes, function (node) {
+          if (node.nodeType === 1) renderNumbers(node);
+        });
+      });
+    }).observe(doc.body, { childList: true, subtree: true });
+  }
+
+  // A copy of numbers gives their exact values: the selection's text
+  // with every number in it that is written short written whole.
+  function initNumberCopy() {
+    if (!Numbers) return;
+    doc.addEventListener('copy', function (e) {
+      var sel = window.getSelection();
+      if (!sel || sel.isCollapsed || !e.clipboardData) return;
+      var text = sel.toString();
+      var at = function (node) {
+        var el = node && (node.nodeType === 1 ? node : node.parentElement);
+        return el && el.closest ? el.closest('[data-n]') : null;
+      };
+      var one = at(sel.anchorNode);
+      var out;
+      if (one && one === at(sel.focusNode) && Numbers.isNumber(one.dataset.n)) {
+        out = numberExact(one);
+      } else {
+        var changed = false;
+        var from = 0;
+        out = '';
+        $$('[data-n]').forEach(function (el) {
+          if (!sel.containsNode(el, false) || !Numbers.isNumber(el.dataset.n)) {
+          return;
+        }
+          var shown = el.textContent;
+          var i = text.indexOf(shown, from);
+          if (i < 0) return;
+          var whole = numberExact(el);
+          out += text.slice(from, i) + whole;
+          from = i + shown.length;
+          changed = changed || whole !== shown;
+        });
+        if (!changed) return;
+        out += text.slice(from);
+      }
+      e.clipboardData.setData('text/plain', out);
+      e.preventDefault();
+    });
   }
 
   // ---- moments --------------------------------------------------------------
@@ -356,6 +473,17 @@
   function applyLive(j) {
     Object.keys(j.text || {}).forEach(function (k) {
       $$('[data-live="' + k + '"]').forEach(function (el) {
+        // A number ({n: {key: decimal text}}) is written by this page,
+        // the way the user reads numbers; anything else as sent.
+        var n = j.n && j.n[k];
+        if (Numbers && typeof n === 'string' && n !== '') {
+          el.dataset.n = n;
+          if (j.nk && j.nk[k]) el.dataset.nk = j.nk[k];
+          var t = numberText(el);
+          if (el.textContent !== t) el.textContent = t;
+          return;
+        }
+        delete el.dataset.n;
         if (el.textContent !== j.text[k]) el.textContent = j.text[k];
       });
     });
@@ -731,15 +859,24 @@
     green: '--c-green', amber: '--c-amber', violet: '--c-violet',
   };
 
-  function fmtNum(v) {
+  // A plot's value. Under a thousand as before; from there the way the
+  // user reads numbers, and short on an axis whatever they chose.
+  function fmtNum(v, axis) {
     if (v === null || v === undefined || isNaN(v)) return '–';
+    var f = Numbers ? Numbers.current()
+                    : { style: 'compact', group: ',', bytes: 'binary' };
     var a = Math.abs(v);
-    if (a >= 1e9) return (v / 1e9).toFixed(a >= 1e10 ? 0 : 1) + 'G';
-    if (a >= 1e6) return (v / 1e6).toFixed(a >= 1e7 ? 0 : 1) + 'M';
-    if (a >= 1e3) return (v / 1e3).toFixed(a >= 1e4 ? 0 : 1) + 'k';
+    if (a >= 999.5 && Numbers) {
+      return Numbers.format(Numbers.text(v), 'count', {
+        style: axis ? 'compact' : f.style, group: f.group, bytes: f.bytes,
+      });
+    }
+    var mark = Numbers ? Numbers.decimalMark(f) : '.';
     if (a >= 100 || a === Math.round(a)) return String(Math.round(v));
-    return v.toFixed(a >= 10 ? 1 : 2);
+    return v.toFixed(a >= 10 ? 1 : 2).replace('.', mark);
   }
+
+  function fmtAxis(v) { return fmtNum(v, true); }
 
   function clockOf(t) {
     var p = partsOf(new Date(t * 1000));
@@ -905,7 +1042,7 @@
           }),
           Object.assign({
             size: 42,
-            values: function (u, vals) { return vals.map(fmtNum); },
+            values: function (u, vals) { return vals.map(fmtAxis); },
           }, axis),
         ],
         series: [{}].concat(j.series.map(function (s) {
@@ -1372,12 +1509,19 @@
   var tipFor = null;
 
   function tipTarget(node) {
-    var el = node && node.closest ? node.closest('[data-tip]') : null;
+    var el = node && node.closest ? node.closest('[data-tip], [data-n]')
+                                  : null;
+    if (el && el.matches('[data-n]') && !el.matches('[data-tip]')) {
+      // A number written whole has nothing to add.
+      return Numbers && Numbers.isNumber(el.dataset.n) &&
+             numberExact(el) !== el.textContent ? el : null;
+    }
     return el && !el.disabled ? el : null;
   }
 
   function showTip(el) {
     var text = el.dataset.tip || el.getAttribute('aria-label') || '';
+    if (el.matches('[data-n]') && Numbers) text = numberExact(el);
     if (!text) return;
     if (!tip) {
       tip = make('div', 'c-tip');
@@ -1424,6 +1568,23 @@
     });
     doc.addEventListener('focusout', hideTip);
     doc.addEventListener('mousedown', hideTip, true);
+    // A long press on a number, where there is no pointer to hover.
+    var press = null;
+    doc.addEventListener('pointerdown', function (e) {
+      clearTimeout(press);
+      if (e.pointerType === 'mouse') return;
+      var el = tipTarget(e.target);
+      if (!el || !el.matches('[data-n]')) { hideTip(); return; }
+      press = setTimeout(function () { showTip(el); }, 450);
+    }, true);
+    ['pointerup', 'pointercancel', 'pointermove'].forEach(function (t) {
+      doc.addEventListener(t, function (e) {
+        if (t !== 'pointermove' || Math.abs(e.movementX) +
+            Math.abs(e.movementY) > 6) {
+          clearTimeout(press);
+        }
+      }, true);
+    });
     doc.addEventListener('scroll', hideTip, true);
     doc.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') hideTip();
@@ -1689,6 +1850,8 @@
     }
     carryOverTheme();
     initTimes();
+    initNumbers();
+    initNumberCopy();
     initCmd();
     initFilter();
     renderChips();
@@ -1713,7 +1876,8 @@
     window.Console = { postJson: postJson, cssVar: cssVar, ask: ask,
                        openSheet: openSheet, closeSheet: closeSheet,
                        prefs: prefs, setPref: setPref,
-                       formatTime: formatTime, renderTimes: renderTimes };
+                       formatTime: formatTime, renderTimes: renderTimes,
+                       renderNumbers: renderNumbers };
     // For the end-to-end test: the page finished wiring itself up.
     root.dataset.consoleReady = 'true';
   }

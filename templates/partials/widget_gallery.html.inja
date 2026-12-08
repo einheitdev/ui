@@ -13,7 +13,7 @@
     <section class="c-panel" aria-label="{{ w.title }}" data-widget="{{ w.type }}" data-widget-list="{{ w.list }}">
       <div class="c-panel-head">
         <svg class="c-ic c-ic-13" aria-hidden="true"><use href="/assets/console/icons.svg#edit"/></svg><span>{{ w.title }}</span>
-        <span class="c-panel-tools">data-w="{{ w.type }}"{% if w.list != "" %} data-w-list="{{ w.list }}"{% endif %}{% if w.min != "" %} data-w-min="{{ w.min }}" data-w-max="{{ w.max }}"{% endif %}{% if w.words != "" %} data-w-words="{{ w.words }}"{% endif %}</span>
+        <span class="c-panel-tools">data-w="{{ w.type }}"{% if w.list != "" %} data-w-list="{{ w.list }}"{% endif %}{% if w.min != "" %} data-w-min="{{ w.min }}"{% if w.max != "" %} data-w-max="{{ w.max }}"{% endif %}{% endif %}{% if w.words != "" %} data-w-words="{{ w.words }}"{% endif %}{% if w.units != "" %} data-w-units="{{ w.units }}"{% endif %}</span>
       </div>
       <div class="c-panel-body c-pad">
         <div class="c-fields c-fields-states">
@@ -22,7 +22,7 @@
 {% if w.multiline %}
             <textarea data-w="{{ w.type }}" rows="3"{% if s.disabled %} disabled{% endif %}{% if s.readonly %} readonly{% endif %}{% if s.focus %} data-w-show="focus"{% endif %}{% if s.judge %} data-w-judge{% endif %}>{{ s.value }}</textarea></label>
 {% else %}
-            <input{% if w.secret %} type="password"{% endif %} data-w="{{ w.type }}" value="{{ s.value }}"{% if w.list != "" %} data-w-list="{{ w.list }}"{% endif %}{% if w.min != "" %} data-w-min="{{ w.min }}" data-w-max="{{ w.max }}"{% endif %}{% if w.words != "" %} data-w-words="{{ w.words }}"{% endif %}{% if s.disabled %} disabled{% endif %}{% if s.readonly %} readonly{% endif %}{% if s.focus %} data-w-show="focus"{% endif %}{% if s.judge %} data-w-judge{% endif %}{% if w.secret and s.judge %} required{% endif %}></label>
+            <input{% if w.secret %} type="password"{% endif %} data-w="{{ w.type }}" value="{{ s.value }}"{% if w.list != "" %} data-w-list="{{ w.list }}"{% endif %}{% if w.min != "" %} data-w-min="{{ w.min }}"{% if w.max != "" %} data-w-max="{{ w.max }}"{% endif %}{% endif %}{% if w.words != "" %} data-w-words="{{ w.words }}"{% endif %}{% if w.units != "" %} data-w-units="{{ w.units }}"{% endif %}{% if s.disabled %} disabled{% endif %}{% if s.readonly %} readonly{% endif %}{% if s.focus %} data-w-show="focus"{% endif %}{% if s.judge %} data-w-judge{% endif %}{% if w.secret and s.judge %} required{% endif %}></label>
 {% endif %}
 {% endfor %}
         </div>

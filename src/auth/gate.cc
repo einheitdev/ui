@@ -17,6 +17,7 @@
 
 #include "einheit/ui/auth/form.h"
 #include "einheit/ui/auth/routes.h"
+#include "einheit/ui/numbers.h"
 #include "einheit/ui/render/escape.h"
 #include "einheit/ui/render/template_engine.h"
 #include "einheit/ui/route.h"
@@ -434,6 +435,9 @@ void AuthGate::before_handle(crow::request &req, crow::response &res,
   ctx.principal.reset();
   tl_principal.reset();
   tl_csrf.clear();
+  // What the page's numbers are written in is decided per request
+  // (numbers::Current), from the caller's choices and languages.
+  numbers::BeginRequest(req.get_header_value("Accept-Language"));
   if (!state) return;
   auto &st = *state;
   const std::string_view path = req.url;
@@ -511,6 +515,7 @@ void AuthGate::before_handle(crow::request &req, crow::response &res,
 
 void AuthGate::after_handle(crow::request & /*req*/, crow::response &res,
                             context &ctx) {
+  numbers::EndRequest();
   if (!state) return;
   SetSecurityHeaders(res);
   if (state->cfg.hsts) {
