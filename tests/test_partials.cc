@@ -131,6 +131,34 @@ TEST(ConsoleLayout, WithoutStoredPreferencesTheThemeIsTheBrowsersOwn) {
   EXPECT_EQ(out->find("data-density"), std::string::npos);
   // No settings page, no link to one.
   EXPECT_EQ(out->find("c-menu-settings"), std::string::npos);
+  EXPECT_EQ(out->find("c-menu-account"), std::string::npos);
+}
+
+TEST(ConsoleLayout, TheAccountMenuLeadsWithTheUsersOwnPage) {
+  auto eng = MakeFrameworkEngine();
+  auto console = ConsoleMeta();
+  console["account"] = {{"href", "/account"}, {"label", "My \"account\""}};
+  console["settings"] = {{"href", "/settings"}, {"label", "Settings"}};
+  auto out = eng.Render("console", ConsoleCtx(console));
+  ASSERT_TRUE(out.has_value()) << out.error().message;
+  const auto account = out->find("href=\"/account\" id=\"c-menu-account\"");
+  ASSERT_NE(account, std::string::npos);
+  // A target of "Go to a page", its label an attribute, so escaped.
+  EXPECT_NE(out->find("data-nav=\"My &quot;account&quot;\""),
+            std::string::npos);
+  // The user's own page, the product's settings, the theme, log out.
+  const auto settings = out->find("id=\"c-menu-settings\"");
+  const auto theme = out->find("data-theme-toggle");
+  ASSERT_NE(settings, std::string::npos);
+  ASSERT_NE(theme, std::string::npos);
+  EXPECT_LT(account, settings);
+  EXPECT_LT(settings, theme);
+  // Without one, the settings link alone.
+  console.erase("account");
+  auto plain = eng.Render("console", ConsoleCtx(console));
+  ASSERT_TRUE(plain.has_value());
+  EXPECT_EQ(plain->find("c-menu-account"), std::string::npos);
+  EXPECT_NE(plain->find("id=\"c-menu-settings\""), std::string::npos);
 }
 
 TEST(ConsoleLayout, AProductsOwnStylesheetsComeAfterTheConsoles) {

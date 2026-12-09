@@ -32,9 +32,13 @@
                     fresh (true while nothing is kept for this user)
                     and whatever else the product put in). Without it the
                     theme is the browser's own, as before.
+     meta.console.account
+                    optional: {href, label} of the signed-in user's own
+                    page, first in the account menu and a target of the
+                    command field ("Go to a page").
      meta.console.settings
                     optional: {href, label} of the product's settings
-                    page, linked from the account menu.
+                    page, linked from the account menu after it.
      meta.console.styles
                     optional: stylesheets of the product's own that
                     every page loads, after the console's.
@@ -152,16 +156,22 @@
             <span class="c-muted">{{ meta.role }}</span>
           </div>
 {% endif %}
-          <button type="button" class="c-menu-item" data-theme-toggle>
-            <svg class="c-ic" aria-hidden="true" data-theme-icon><use href="/assets/console/icons.svg#sun"/></svg>
-            <span data-theme-label>Light theme</span>
-          </button>
+{% if existsIn(meta.console, "account") %}
+          <a class="c-menu-item" href="{{ meta.console.account.href }}" id="c-menu-account" data-nav="{{ meta.console.account.label }}">
+            <svg class="c-ic" aria-hidden="true"><use href="/assets/console/icons.svg#user"/></svg>
+            <span>{{ meta.console.account.label }}</span>
+          </a>
+{% endif %}
 {% if existsIn(meta.console, "settings") %}
           <a class="c-menu-item" href="{{ meta.console.settings.href }}" id="c-menu-settings">
             <svg class="c-ic" aria-hidden="true"><use href="/assets/console/icons.svg#system"/></svg>
             <span>{{ meta.console.settings.label }}</span>
           </a>
 {% endif %}
+          <button type="button" class="c-menu-item" data-theme-toggle>
+            <svg class="c-ic" aria-hidden="true" data-theme-icon><use href="/assets/console/icons.svg#sun"/></svg>
+            <span data-theme-label>Light theme</span>
+          </button>
 {% if meta.user != "" %}
           <form method="post" action="/logout">
             <input type="hidden" name="csrf" value="{{ meta.csrf }}">
