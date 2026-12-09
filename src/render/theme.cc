@@ -127,8 +127,51 @@ auto HighContrastTheme() -> Theme {
   return t;
 }
 
+auto EinheitTheme() -> Theme {
+  // console.css :root: --c-bg, --c-panel, --c-panel2, --c-text,
+  // --c-text2, --c-muted, --c-border, and the semantic colours the
+  // cli's EinheitDarkTheme takes (green, amber, red-text, blue).
+  // einheit is ink on paper: the accent is the text colour.
+  Theme t;
+  t.name = "einheit";
+  t.bg = {0x0d, 0x0e, 0x10};
+  t.bg1 = {0x15, 0x17, 0x1a};
+  t.bg2 = {0x1b, 0x1e, 0x22};
+  t.fg = {0xe6, 0xe7, 0xe3};
+  t.fg2 = {0xc3, 0xc5, 0xc7};
+  t.fg3 = {0x9a, 0x9d, 0xa3};
+  t.border = {0x2a, 0x2e, 0x34};
+  t.accent = t.fg;
+  t.good = {0x7f, 0xd6, 0xa8};
+  t.warn = {0xe6, 0xc0, 0x7b};
+  t.bad = {0xff, 0x7a, 0x70};
+  t.info = {0x7d, 0xb4, 0xff};
+  return t;
+}
+
+auto EinheitLightTheme() -> Theme {
+  // The same tokens from console.css [data-theme="light"].
+  Theme t;
+  t.name = "einheit-light";
+  t.bg = {0xf6, 0xf6, 0xf3};
+  t.bg1 = {0xff, 0xff, 0xff};
+  t.bg2 = {0xed, 0xed, 0xe8};
+  t.fg = {0x11, 0x11, 0x11};
+  t.fg2 = {0x2e, 0x2e, 0x2c};
+  t.fg3 = {0x5a, 0x5a, 0x57};
+  t.border = {0xd4, 0xd4, 0xcf};
+  t.accent = t.fg;
+  t.good = {0x1a, 0x7f, 0x52};
+  t.warn = {0x8a, 0x5a, 0x00};
+  t.bad = {0xc9, 0x30, 0x2a};
+  t.info = {0x25, 0x63, 0xc9};
+  return t;
+}
+
 auto NamedTheme(const std::string &name) -> Theme {
   const auto n = ToLower(name);
+  if (n == "einheit" || n == "einheit-dark") return EinheitTheme();
+  if (n == "einheit-light") return EinheitLightTheme();
   if (n == "light") return DefaultLight();
   if (n == "ocean") return OceanTheme();
   if (n == "forest") return ForestTheme();
@@ -143,8 +186,9 @@ auto NamedTheme(const std::string &name) -> Theme {
 }
 
 auto NamedThemeList() -> std::vector<std::string> {
-  return {"forest",         "high-contrast", "light",
-          "ocean",          "psychotropic",  "solarized-dark"};
+  return {"einheit",        "einheit-light", "forest",
+          "high-contrast",  "light",         "ocean",
+          "psychotropic",   "solarized-dark"};
 }
 
 auto ToJson(const Theme &t) -> nlohmann::json {

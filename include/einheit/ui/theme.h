@@ -94,9 +94,18 @@ auto SolarizedDarkTheme() -> Theme;
 /// projectors and operators with reduced colour vision.
 auto HighContrastTheme() -> Theme;
 
+/// The console's own dark palette (assets/console/console.css), as
+/// the cli's "einheit" theme: ink on paper, so the accent is the
+/// foreground.
+auto EinheitTheme() -> Theme;
+
+/// The console's light palette, as the cli's "einheit-light".
+auto EinheitLightTheme() -> Theme;
+
 /// Look up a named theme. Known names (case-insensitive):
-/// psychotropic / psycho / default, light, ocean, forest,
-/// solarized / solarized-dark, contrast / high-contrast.
+/// psychotropic / psycho / default, einheit / einheit-dark,
+/// einheit-light, light, ocean, forest, solarized / solarized-dark,
+/// contrast / high-contrast.
 /// @param name Theme name.
 /// @returns Populated Theme, or DefaultDark() if name is unknown.
 auto NamedTheme(const std::string &name) -> Theme;

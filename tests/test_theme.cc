@@ -111,6 +111,41 @@ TEST(Theme, NamedThemeAcceptsAliases) {
             ToHex(NamedTheme("high-contrast").bg));
 }
 
+TEST(Theme, EinheitIsTheConsolesPaletteAsTheCliHasIt) {
+  // console.css :root and [data-theme="light"]; the semantic colours
+  // are the cli's EinheitDarkTheme / EinheitLightTheme.
+  const auto dark = NamedTheme("einheit");
+  EXPECT_EQ(dark.name, "einheit");
+  EXPECT_EQ(ToHex(dark.bg), "#0d0e10");
+  EXPECT_EQ(ToHex(dark.fg), "#e6e7e3");
+  EXPECT_EQ(ToHex(dark.good), "#7fd6a8");
+  EXPECT_EQ(ToHex(dark.warn), "#e6c07b");
+  EXPECT_EQ(ToHex(dark.bad), "#ff7a70");
+  EXPECT_EQ(ToHex(dark.info), "#7db4ff");
+  EXPECT_EQ(ToHex(dark.accent), ToHex(dark.fg));
+  EXPECT_EQ(ToHex(NamedTheme("EINHEIT-DARK").bg), ToHex(dark.bg));
+
+  const auto light = NamedTheme("einheit-light");
+  EXPECT_EQ(light.name, "einheit-light");
+  EXPECT_EQ(ToHex(light.bg), "#f6f6f3");
+  EXPECT_EQ(ToHex(light.fg), "#111111");
+  EXPECT_EQ(ToHex(light.good), "#1a7f52");
+  EXPECT_EQ(ToHex(light.warn), "#8a5a00");
+  EXPECT_EQ(ToHex(light.bad), "#c9302a");
+  EXPECT_EQ(ToHex(light.info), "#2563c9");
+  EXPECT_EQ(ToHex(light.accent), ToHex(light.fg));
+
+  const auto list = NamedThemeList();
+  EXPECT_TRUE(std::is_sorted(list.begin(), list.end()));
+  for (const auto *name : {"einheit", "einheit-light"}) {
+    EXPECT_NE(std::find(list.begin(), list.end(), name), list.end())
+        << name;
+  }
+  // The default stays psychotropic.
+  EXPECT_EQ(ToHex(NamedTheme("default").accent),
+            ToHex(DefaultDark().accent));
+}
+
 TEST(Theme, NamedThemeRoutesToCorrectPalette) {
   EXPECT_EQ(ToHex(NamedTheme("ocean").bg), ToHex(OceanTheme().bg));
   EXPECT_EQ(ToHex(NamedTheme("forest").bg), ToHex(ForestTheme().bg));
