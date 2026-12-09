@@ -541,6 +541,39 @@
     });
   }
 
+  // A countdown ([data-countdown], m:ss) goes down by itself between
+  // two answers of the live poll, which writes the box's own value
+  // over it; the pending bar's line ([data-total] seconds) runs out
+  // with it.
+  function initCountdowns() {
+    if (!$('[data-countdown]')) return;
+    function seconds(t) {
+      var m = /^(\d+):(\d\d)$/.exec((t || '').trim());
+      return m ? (+m[1]) * 60 + (+m[2]) : -1;
+    }
+    function text(s) {
+      return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2);
+    }
+    function track() {
+      $$('.c-pending[data-total]').forEach(function (bar) {
+        var c = $('[data-countdown]', bar);
+        var total = +bar.dataset.total;
+        var s = c ? seconds(c.textContent) : -1;
+        if (!total || s < 0) return;
+        bar.style.setProperty('--c-left',
+            Math.max(0, Math.min(100, 100 * s / total)) + '%');
+      });
+    }
+    track();
+    setInterval(function () {
+      $$('[data-countdown]').forEach(function (el) {
+        var s = seconds(el.textContent);
+        if (s > 0) el.textContent = text(s - 1);
+      });
+      track();
+    }, 1000);
+  }
+
   function initClock() {
     var el = $('[data-clock]');
     if (!el) return;
@@ -1858,6 +1891,7 @@
     syncControls();
     initLive();
     initClock();
+    initCountdowns();
     initPolls();
     initPlots();
     initTips();

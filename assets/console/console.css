@@ -473,6 +473,79 @@ body.c-app {
   gap: 8px;
   flex: none;
 }
+/* The countdown first, who and what, and a thin line that runs out
+   with the window (console.html.inja). */
+.c-pending { position: relative; }
+.c-pending-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  color: var(--c-amber);
+  font-family: var(--c-mono);
+  font-size: var(--c-fs-lg);
+  font-variant-numeric: tabular-nums;
+}
+.c-pending-clock b { font-weight: 600; }
+.c-pending[data-kind] .c-pending-text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--c-text2);
+}
+.c-pending-text b { font-family: var(--c-sans); font-weight: 600; color: var(--c-text); }
+.c-pending-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--c-blue) 60%, transparent);
+  background: var(--c-panel2);
+  color: var(--c-blue);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.c-pending-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+}
+.c-pending-track > span {
+  display: block;
+  height: 100%;
+  width: var(--c-left, 100%);
+  background: var(--c-amber);
+}
+.c-pending-ext { position: relative; display: inline-flex; }
+.c-pending-menu { padding: 4px; min-width: 150px; }
+.c-pending-menu .c-menu-item { width: 100%; }
+
+/* A section's count in the rail: what is pending, or the countdown. */
+.c-rail-badge {
+  margin-left: auto;
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 1px solid var(--c-border-strong);
+  background: var(--c-panel2);
+  color: var(--c-text2);
+  font-family: var(--c-mono);
+  font-size: var(--c-fs-2xs);
+  font-weight: 500;
+  line-height: 18px;
+}
+.c-rail-badge:empty { display: none; }
+.c-rail-badge[data-state="warn"] {
+  border-color: var(--c-pending-border);
+  background: var(--c-pending-bg);
+  color: var(--c-amber);
+}
+
 .c-btn-amber {
   background: var(--c-amber);
   border-color: var(--c-amber);
@@ -1773,6 +1846,22 @@ body.c-auth::before {
 @media (max-width: 900px) {
   .c-pending { flex-wrap: wrap; }
   .c-pending-actions { margin-left: 0; }
+  .c-pending[data-kind] {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 6px 10px;
+    padding: 8px 12px 10px;
+  }
+  .c-pending[data-kind] .c-word { justify-self: end; grid-column: 3; }
+  .c-pending[data-kind] .c-pending-text {
+    grid-column: 1 / -1;
+    white-space: normal;
+  }
+  .c-pending[data-kind] .c-pending-link { display: none; }
+  .c-pending[data-kind] .c-pending-actions { grid-column: 1 / -1; }
+  .c-pending[data-kind] .c-pending-actions > .c-btn,
+  .c-pending[data-kind] .c-pending-ext { flex: 1 1 0; padding: 0 8px; }
+  .c-pending[data-kind] .c-pending-ext .c-btn { flex: 1 1 0; }
 }
 @container page (max-width: 560px) {
   .c-cells { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1783,6 +1872,20 @@ body.c-auth::before {
   .c-rail { width: 48px; padding: 8px 0; overflow: visible; }
   .c-rail-item { justify-content: center; margin: 2px 6px; padding: 8px 0; }
   .c-rail-item span, .c-rail-sub { display: none; }
+  .c-rail-item { position: relative; }
+  .c-rail-item .c-rail-badge {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    border: 0;
+    font-size: 0;
+    line-height: 0;
+    background: var(--c-muted);
+  }
+  .c-rail-item .c-rail-badge[data-state="warn"] { background: var(--c-amber); }
   .c-crumbs { display: none; }
   .c-cmd { width: auto; flex: 1 1 0; }
   .c-cmd .c-kbd { display: none; }

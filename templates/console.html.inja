@@ -175,9 +175,30 @@
       </div>
     </div>
   </header>
-  <div class="c-pending" role="status" data-live-show="pending"{% if not meta.console.pending.on %} hidden{% endif %}>
-    <svg class="c-ic" aria-hidden="true"><use href="/assets/console/icons.svg#alert"/></svg><span class="c-word" data-state="warn">UNCONFIRMED</span>
-    <span class="c-pending-text" data-live="pending">{{ meta.console.pending.text }}</span>
+{# The bar every page carries while a change waits for its
+   confirmation. meta.console.pending:
+     on, text       whether there is one, and its line (the live key
+                    `pending` replaces the line as it changes); `parts`
+                    ([{text, strong}]) says the same line with some of
+                    it in bold
+     href, actions  where it is described, and what the caller may do:
+                    [{label, post, body, solid, icon, confirm,
+                    confirm_effect, confirm_ok, confirm_kind}]
+   and, optionally, a countdown first: left_s, total_s and `left` (m:ss,
+   the live key `pending_left`, ticked by console.js), who did it
+   (`who`, `initials`, `mine`), `extend` ([{label, post, body}], a menu
+   behind one button), and `kind` (mine, other). #}
+  <div class="c-pending" role="status" data-live-show="pending"{% if existsIn(meta.console.pending, "kind") %} data-kind="{{ meta.console.pending.kind }}"{% endif %}{% if existsIn(meta.console.pending, "total_s") %} data-total="{{ meta.console.pending.total_s }}"{% endif %}{% if not meta.console.pending.on %} hidden{% endif %}>
+{% if existsIn(meta.console.pending, "left") %}
+    <span class="c-pending-clock"><svg class="c-ic" aria-hidden="true"><use href="/assets/console/icons.svg#clock"/></svg><b data-countdown data-live="pending_left">{{ meta.console.pending.left }}</b></span>
+{% else %}
+    <svg class="c-ic" aria-hidden="true"><use href="/assets/console/icons.svg#alert"/></svg>
+{% endif %}
+    <span class="c-word" data-state="warn">UNCONFIRMED</span>
+{% if existsIn(meta.console.pending, "who") and not meta.console.pending.mine %}
+    <span class="c-pending-avatar" aria-hidden="true">{{ meta.console.pending.initials }}</span>
+{% endif %}
+    <span class="c-pending-text" data-live="pending">{% if existsIn(meta.console.pending, "parts") %}{% for p in meta.console.pending.parts %}{% if p.strong %}<b>{{ p.text }}</b>{% else %}{{ p.text }}{% endif %}{% endfor %}{% else %}{{ meta.console.pending.text }}{% endif %}</span>
 {% if existsIn(meta.console.pending, "href") and meta.console.pending.href != "" %}
     <a class="c-pending-link" href="{{ meta.console.pending.href }}">details</a>
 {% endif %}
@@ -186,16 +207,22 @@
 {% if existsIn(meta.console.pending, "actions") %}
     <span class="c-pending-actions">
 {% for a in meta.console.pending.actions %}
-      <button type="button" class="c-btn{% if a.solid %} c-btn-solid c-btn-amber{% endif %}" data-post="{{ a.post }}" data-body="{{ a.body }}"{% if a.confirm != "" %} data-confirm="{{ a.confirm }}"{% if existsIn(a, "confirm_effect") %} data-confirm-effect="{{ a.confirm_effect }}"{% endif %}{% if existsIn(a, "confirm_ok") %} data-confirm-ok="{{ a.confirm_ok }}"{% endif %}{% if existsIn(a, "confirm_kind") %} data-confirm-kind="{{ a.confirm_kind }}"{% endif %}{% endif %}>{{ a.label }}</button>
+      <button type="button" class="c-btn{% if a.solid %} c-btn-solid c-btn-amber{% endif %}" data-post="{{ a.post }}" data-body="{{ a.body }}"{% if a.confirm != "" %} data-confirm="{{ a.confirm }}"{% if existsIn(a, "confirm_effect") %} data-confirm-effect="{{ a.confirm_effect }}"{% endif %}{% if existsIn(a, "confirm_ok") %} data-confirm-ok="{{ a.confirm_ok }}"{% endif %}{% if existsIn(a, "confirm_kind") %} data-confirm-kind="{{ a.confirm_kind }}"{% endif %}{% endif %}>{% if existsIn(a, "icon") %}<svg class="c-ic c-ic-13" aria-hidden="true"><use href="/assets/console/icons.svg#{{ a.icon }}"/></svg>{% endif %}{{ a.label }}</button>
 {% endfor %}
+{% if existsIn(meta.console.pending, "extend") and length(meta.console.pending.extend) > 0 %}
+      <span class="c-pending-ext"><button type="button" class="c-btn" popovertarget="c-pending-extend" aria-haspopup="true"><svg class="c-ic c-ic-13" aria-hidden="true"><use href="/assets/console/icons.svg#plus"/></svg>Extend</button><span class="c-pop c-pending-menu" id="c-pending-extend" popover>{% for e in meta.console.pending.extend %}<button type="button" class="c-menu-item" data-post="{{ e.post }}" data-body="{{ e.body }}">{{ e.label }}</button>{% endfor %}</span></span>
+{% endif %}
     </span>
+{% endif %}
+{% if existsIn(meta.console.pending, "total_s") %}
+    <span class="c-pending-track" aria-hidden="true"><span></span></span>
 {% endif %}
   </div>
   <div class="c-body">
     <nav class="c-rail" aria-label="Sections">
 {% for s in meta.console.sections %}
       <a class="c-rail-item" href="{{ s.href }}" data-nav="{{ s.label }}" data-key="{{ s.key }}" title="{{ s.label }} (g {{ s.key }})"{% if s.slug == meta.active %} aria-current="page"{% else if existsIn(meta, "section") and s.slug == meta.section %} aria-current="true"{% endif %}>
-        <svg class="c-ic c-ic-15" aria-hidden="true"><use href="/assets/console/icons.svg#{{ s.icon }}"/></svg><span>{{ s.label }}</span>
+        <svg class="c-ic c-ic-15" aria-hidden="true"><use href="/assets/console/icons.svg#{{ s.icon }}"/></svg><span>{{ s.label }}</span>{% if existsIn(s, "badge_live") %}<b class="c-rail-badge" data-live="{{ s.badge_live }}" data-live-state="{{ s.badge_live }}" data-state="{{ s.badge_state }}">{{ s.badge }}</b>{% endif %}
       </a>
 {% for i in s.items %}
       <a class="c-rail-sub" href="{{ i.href }}" data-nav="{{ s.label }} › {{ i.label }}"{% if i.slug == meta.active %} aria-current="page"{% endif %}>
