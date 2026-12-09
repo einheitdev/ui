@@ -94,12 +94,15 @@ auto SolarizedDarkTheme() -> Theme;
 /// projectors and operators with reduced colour vision.
 auto HighContrastTheme() -> Theme;
 
-/// The console's own dark palette (assets/console/console.css), as
-/// the cli's "einheit" theme: ink on paper, so the accent is the
-/// foreground.
+/// The cli's "einheit" theme for the web: mono with signals. einheit
+/// black and white, greys for everything structural, a hue only for
+/// good, warn and bad (the console's own). The accent is the
+/// foreground: red is a product's colour, not einheit's.
+/// @returns The dark theme.
 auto EinheitTheme() -> Theme;
 
-/// The console's light palette, as the cli's "einheit-light".
+/// The same on the console's paper, as the cli's "einheit-light".
+/// @returns The light theme.
 auto EinheitLightTheme() -> Theme;
 
 /// Look up a named theme. Known names (case-insensitive):

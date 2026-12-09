@@ -111,17 +111,20 @@ TEST(Theme, NamedThemeAcceptsAliases) {
             ToHex(NamedTheme("high-contrast").bg));
 }
 
-TEST(Theme, EinheitIsTheConsolesPaletteAsTheCliHasIt) {
-  // console.css :root and [data-theme="light"]; the semantic colours
-  // are the cli's EinheitDarkTheme / EinheitLightTheme.
+TEST(Theme, EinheitIsMonoWithSignalsAsTheCliHasIt) {
+  // The cli's EinheitDarkTheme / EinheitLightTheme: greys, and a hue
+  // only for state.
   const auto dark = NamedTheme("einheit");
   EXPECT_EQ(dark.name, "einheit");
-  EXPECT_EQ(ToHex(dark.bg), "#0d0e10");
-  EXPECT_EQ(ToHex(dark.fg), "#e6e7e3");
+  EXPECT_EQ(ToHex(dark.bg), "#111111");
+  EXPECT_EQ(ToHex(dark.fg), "#f2f1ec");
+  EXPECT_EQ(ToHex(dark.fg2), "#b8b7b1");
+  EXPECT_EQ(ToHex(dark.fg3), "#8a8a85");
+  EXPECT_EQ(ToHex(dark.border), "#4a4a47");
+  EXPECT_EQ(ToHex(dark.info), "#b8b7b1");
   EXPECT_EQ(ToHex(dark.good), "#7fd6a8");
   EXPECT_EQ(ToHex(dark.warn), "#e6c07b");
   EXPECT_EQ(ToHex(dark.bad), "#ff7a70");
-  EXPECT_EQ(ToHex(dark.info), "#7db4ff");
   EXPECT_EQ(ToHex(dark.accent), ToHex(dark.fg));
   EXPECT_EQ(ToHex(NamedTheme("EINHEIT-DARK").bg), ToHex(dark.bg));
 
@@ -129,10 +132,13 @@ TEST(Theme, EinheitIsTheConsolesPaletteAsTheCliHasIt) {
   EXPECT_EQ(light.name, "einheit-light");
   EXPECT_EQ(ToHex(light.bg), "#f6f6f3");
   EXPECT_EQ(ToHex(light.fg), "#111111");
+  EXPECT_EQ(ToHex(light.fg2), "#3d3d3a");
+  EXPECT_EQ(ToHex(light.fg3), "#6e6e6a");
+  EXPECT_EQ(ToHex(light.border), "#b9b9b3");
+  EXPECT_EQ(ToHex(light.info), "#3d3d3a");
   EXPECT_EQ(ToHex(light.good), "#1a7f52");
   EXPECT_EQ(ToHex(light.warn), "#8a5a00");
   EXPECT_EQ(ToHex(light.bad), "#c9302a");
-  EXPECT_EQ(ToHex(light.info), "#2563c9");
   EXPECT_EQ(ToHex(light.accent), ToHex(light.fg));
 
   const auto list = NamedThemeList();

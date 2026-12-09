@@ -170,8 +170,8 @@ Eight built-in palettes, selected with `--theme`:
 | Name             | Notes                                  |
 |------------------|----------------------------------------|
 | `psychotropic`   | default dark; matches the cli theme    |
-| `einheit`        | the console's dark palette, as the cli |
-| `einheit-light`  | the console's light palette            |
+| `einheit`        | mono with signals, dark, as the cli    |
+| `einheit-light`  | mono with signals, light               |
 | `light`          | mirror palette for light terminals     |
 | `ocean`          | cool blue-teal                         |
 | `forest`         | earthy green                           |
