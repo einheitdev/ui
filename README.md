@@ -6,7 +6,7 @@ REST + server-rendered HTML fragments (HTMX) + WebSocket for live
 updates. Sibling of [einheit-cli](https://github.com/einheitdev/cli)
 — one framework, many product adapters.
 
-Licensed under the MIT License.
+Licensed under the MIT License, see [LICENSE](LICENSE).
 
 ## Why not React?
 
